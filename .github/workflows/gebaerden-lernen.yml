@@ -1,6 +1,7 @@
-# Lädt DGS-Videos von SignDict.org, erkennt die Hände darin und speichert
-# die Trainingsdaten als gebaerden-daten.json im Repo.
+# Lädt DGS-Videos von SignDict.org, erkennt Hände UND Bewegung darin und
+# speichert die Trainingsdaten als gebaerden-daten.json im Repo.
 # Start: Repo → Actions → "Gebärden lernen" → Run workflow
+# Neue Wörter: unten in WOERTER eintragen (LABEL: (Suchwort, Deutsch, Englisch)).
 name: Gebärden lernen
 
 on:
@@ -12,6 +13,7 @@ permissions:
 jobs:
   lernen:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -28,21 +30,118 @@ jobs:
       - name: Videos laden und lernen
         run: |
           cat > lernen.py <<'PYEOF'
-          import json, math, os, re, tempfile, html
+          import json, math, os, re, tempfile
           import cv2, requests
           import mediapipe as mp
           from mediapipe.tasks.python import BaseOptions, vision
 
-          # Gleiche Wörter wie auf der Website (Label: deutsches Suchwort)
+          # LABEL: (Suchwort auf SignDict, Deutsch, Englisch)
           WOERTER = {
-              "HALLO": "Hallo", "DANKE": "Danke", "BITTE": "Bitte", "JA": "Ja", "NEIN": "Nein",
-              "ICH": "ich", "DU": "du", "NAME": "Name", "GUT": "gut", "HILFE": "Hilfe",
-              "WASSER": "Wasser", "ESSEN": "essen", "FREUND": "Freund", "TSCHÜSS": "tschüss",
+              "HALLO": ("Hallo", "Hallo", "Hello"), "TSCHÜSS": ("tschüss", "Tschüss", "Goodbye"),
+              "DANKE": ("Danke", "Danke", "Thank you"), "BITTE": ("Bitte", "Bitte", "Please"),
+              "ENTSCHULDIGUNG": ("Entschuldigung", "Entschuldigung", "Sorry"),
+              "JA": ("ja", "Ja", "Yes"), "NEIN": ("nein", "Nein", "No"),
+              "ICH": ("ich", "Ich", "I"), "DU": ("du", "Du", "You"), "WIR": ("wir", "Wir", "We"),
+              "NAME": ("Name", "Name", "Name"), "GUT": ("gut", "Gut", "Good"), "SCHLECHT": ("schlecht", "Schlecht", "Bad"),
+              "HILFE": ("Hilfe", "Hilfe", "Help"), "WASSER": ("Wasser", "Wasser", "Water"),
+              "ESSEN": ("essen", "Essen", "Eat"), "TRINKEN": ("trinken", "Trinken", "Drink"),
+              "FREUND": ("Freund", "Freund", "Friend"), "FAMILIE": ("Familie", "Familie", "Family"),
+              "MUTTER": ("Mutter", "Mutter", "Mother"), "VATER": ("Vater", "Vater", "Father"),
+              "BRUDER": ("Bruder", "Bruder", "Brother"), "SCHWESTER": ("Schwester", "Schwester", "Sister"),
+              "KIND": ("Kind", "Kind", "Child"), "MANN": ("Mann", "Mann", "Man"), "FRAU": ("Frau", "Frau", "Woman"),
+              "LIEBE": ("Liebe", "Liebe", "Love"),
+              "WER": ("wer", "Wer", "Who"), "WAS": ("was", "Was", "What"), "WO": ("wo", "Wo", "Where"),
+              "WANN": ("wann", "Wann", "When"), "WARUM": ("warum", "Warum", "Why"), "WIE": ("wie", "Wie", "How"),
+              "HEUTE": ("heute", "Heute", "Today"), "MORGEN": ("morgen", "Morgen", "Tomorrow"),
+              "GESTERN": ("gestern", "Gestern", "Yesterday"), "JETZT": ("jetzt", "Jetzt", "Now"),
+              "ZEIT": ("Zeit", "Zeit", "Time"), "TAG": ("Tag", "Tag", "Day"), "WOCHE": ("Woche", "Woche", "Week"),
+              "HAUS": ("Haus", "Haus", "House"), "SCHULE": ("Schule", "Schule", "School"),
+              "ARBEIT": ("Arbeit", "Arbeit", "Work"), "AUTO": ("Auto", "Auto", "Car"), "GELD": ("Geld", "Geld", "Money"),
+              "HUND": ("Hund", "Hund", "Dog"), "KATZE": ("Katze", "Katze", "Cat"),
+              "ROT": ("rot", "Rot", "Red"), "BLAU": ("blau", "Blau", "Blue"), "GRÜN": ("grün", "Grün", "Green"),
+              "GELB": ("gelb", "Gelb", "Yellow"), "SCHWARZ": ("schwarz", "Schwarz", "Black"), "WEISS": ("weiß", "Weiß", "White"),
+              "EINS": ("eins", "Eins", "One"), "ZWEI": ("zwei", "Zwei", "Two"), "DREI": ("drei", "Drei", "Three"),
+              "VIER": ("vier", "Vier", "Four"), "FÜNF": ("fünf", "Fünf", "Five"), "ZEHN": ("zehn", "Zehn", "Ten"),
+              "GEHEN": ("gehen", "Gehen", "Go"), "KOMMEN": ("kommen", "Kommen", "Come"), "SEHEN": ("sehen", "Sehen", "See"),
+              "WISSEN": ("wissen", "Wissen", "Know"), "VERSTEHEN": ("verstehen", "Verstehen", "Understand"),
+              "LERNEN": ("lernen", "Lernen", "Learn"), "SPIELEN": ("spielen", "Spielen", "Play"),
+              "SCHLAFEN": ("schlafen", "Schlafen", "Sleep"), "WOLLEN": ("wollen", "Wollen", "Want"),
+              "KÖNNEN": ("können", "Können", "Can"), "MÖGEN": ("mögen", "Mögen", "Like"), "FRAGEN": ("fragen", "Fragen", "Ask"),
+              "WARTEN": ("warten", "Warten", "Wait"), "WIEDERHOLEN": ("wiederholen", "Wiederholen", "Repeat"),
+              "GLÜCKLICH": ("glücklich", "Glücklich", "Happy"), "TRAURIG": ("traurig", "Traurig", "Sad"),
+              "MÜDE": ("müde", "Müde", "Tired"), "KRANK": ("krank", "Krank", "Sick"), "ARZT": ("Arzt", "Arzt", "Doctor"),
+              "TOILETTE": ("Toilette", "Toilette", "Toilet"),
+              "GEBÄRDENSPRACHE": ("Gebärdensprache", "Gebärdensprache", "Sign language"),
+              "GEHÖRLOS": ("gehörlos", "Gehörlos", "Deaf"), "HÖREND": ("hörend", "Hörend", "Hearing"),
+              "SPRACHE": ("Sprache", "Sprache", "Language"), "DEUTSCHLAND": ("Deutschland", "Deutschland", "Germany"),
+              "ENGLAND": ("England", "England", "England"),
+              "LANGSAM": ("langsam", "Langsam", "Slow"), "SCHNELL": ("schnell", "Schnell", "Fast"),
+              "GROSS": ("groß", "Groß", "Big"), "KLEIN": ("klein", "Klein", "Small"),
+              "VIEL": ("viel", "Viel", "Much"), "WENIG": ("wenig", "Wenig", "Little"), "MEHR": ("mehr", "Mehr", "More"),
+              "FERTIG": ("fertig", "Fertig", "Finished"), "ALT": ("alt", "Alt", "Old"), "NEU": ("neu", "Neu", "New"),
+              "SCHÖN": ("schön", "Schön", "Beautiful"), "TELEFON": ("Telefon", "Telefon", "Phone"),
+              "COMPUTER": ("Computer", "Computer", "Computer"),
           }
-          MAX_VIDEOS = 3
+          MAX_VIDEOS = 2
+          FPS = 15
           WEB = requests.Session()
           WEB.headers["User-Agent"] = "gebaerden-dolmetscher (GitHub Actions; Lernprojekt)"
 
+          # ---- Merkmale: MUSS exakt wie frameRec/seqVec/makeTemplates auf der Website rechnen ----
+          PTS = [2, 4, 5, 8, 9, 12, 13, 16, 17, 20]
+          T, WT, WN = 10, 2.5, 2.0
+          CROPS = [(0, 1), (0.12, 1), (0, 0.88), (0.12, 0.88)]
+
+          def frame_rec(hand_lms):
+              hs = []
+              for lm in hand_lms:
+                  w, m = lm[0], lm[9]
+                  size = math.hypot(m.x - w.x, m.y - w.y) or 1e-6
+                  shape = []
+                  for i in PTS:
+                      shape += [(lm[i].x - w.x) / size, (lm[i].y - w.y) / size]
+                  hs.append({"shape": shape, "x": w.x, "y": w.y, "size": size})
+              hs.sort(key=lambda h: -h["x"])
+              return hs[:2]
+
+          def seq_vec(recs):
+              fr = [r for r in recs if r]
+              if len(fr) < 4:
+                  return None
+              S = sum(h["size"] for r in fr for h in r) / sum(len(r) for r in fr)
+              def mean(s):
+                  p = [(r[s]["x"], r[s]["y"]) for r in fr if len(r) > s]
+                  return (sum(a for a, _ in p) / len(p), sum(b for _, b in p) / len(p)) if p else (0, 0)
+              c = [mean(0), mean(1)]
+              rows = []
+              for r in fr:
+                  row = list(r[0]["shape"]) + (list(r[1]["shape"]) if len(r) > 1 else [0.0] * 20)
+                  for s in (0, 1):
+                      row += [(r[s]["x"] - c[s][0]) / S * WT, (r[s]["y"] - c[s][1]) / S * WT] if len(r) > s else [0.0, 0.0]
+                  row += [(r[1]["x"] - r[0]["x"]) / S * WT, (r[1]["y"] - r[0]["y"]) / S * WT] if len(r) > 1 else [0.0, 0.0]
+                  row.append(len(r) * WN)
+                  rows.append(row)
+              L, out = len(rows), []
+              for i in range(T):
+                  t = i * (L - 1) / (T - 1)
+                  a = math.floor(t); b = min(a + 1, L - 1); f = t - a
+                  out += [rows[a][k] * (1 - f) + rows[b][k] * f for k in range(len(rows[0]))]
+              return out
+
+          def make_templates(recs, label, g):
+              idx = [i for i, r in enumerate(recs) if r]
+              if len(idx) < 4:
+                  return []
+              seg = recs[idx[0]: idx[-1] + 1]
+              L, out = len(seg), []
+              for a, b in CROPS:
+                  s = math.floor(a * L); e = max(math.floor(b * L), s + 4)
+                  v = seq_vec(seg[s:e])
+                  if v:
+                      out.append({"label": label, "seq": [round(x, 2) for x in v], "g": g, "src": "video"})
+              return out
+
+          # ---- SignDict ----
           def slug(s):
               s = s.lower()
               for a, b in (("ä", "a"), ("ö", "o"), ("ü", "u"), ("ß", "ss")):
@@ -61,8 +160,8 @@ jobs:
           def videos_finden(eintrag):
               url = f"https://signdict.org/entry/{eintrag}"
               seite = WEB.get(url, timeout=30).text
-              lizenz = re.search(r'creativecommons\.org/licenses/([a-z\-]+/[\d.]+(?:/[a-z]+)?)', seite)
-              lizenz = ("CC " + lizenz.group(1).upper()) if lizenz else "siehe SignDict"
+              lz = re.search(r'creativecommons\.org/licenses/([a-z\-]+/[\d.]+(?:/[a-z]+)?)', seite)
+              lizenz = ("CC " + lz.group(1).upper()) if lz else "siehe SignDict"
               seiten = [url] + [f"https://signdict.org/entry/{eintrag}/video/{v}"
                                 for v in dict.fromkeys(re.findall(rf'/entry/{re.escape(eintrag)}/video/(\d+)', seite))]
               gefunden = []
@@ -79,28 +178,7 @@ jobs:
                           break
               return gefunden
 
-          def hand_vec(lm):
-              w, m = lm[0], lm[9]
-              size = math.dist((w.x, w.y, w.z), (m.x, m.y, m.z)) or 1e-6
-              v = []
-              for p in lm:
-                  v += [(p.x - w.x) / size, (p.y - w.y) / size, (p.z - w.z) / size]
-              return {"v": v, "size": size, "w": w}
-
-          def merkmale(haende_lm):
-              # exakt wie features() auf der Website
-              h = sorted((hand_vec(lm) for lm in haende_lm), key=lambda x: -x["w"].x)
-              null = [0.0] * 63
-              f = (h[0]["v"] if len(h) > 0 else null) + (h[1]["v"] if len(h) > 1 else null)
-              if len(h) > 1:
-                  s = (h[0]["size"] + h[1]["size"]) / 2
-                  f += [(h[1]["w"].x - h[0]["w"].x) / s, (h[1]["w"].y - h[0]["w"].y) / s, 1]
-              else:
-                  f += [0, 0, 0]
-              f.append(len(h) * 5)
-              return [round(x, 4) for x in f]
-
-          def aus_video_lernen(pfad, label):
+          def aus_video_lernen(pfad, label, g):
               opts = vision.HandLandmarkerOptions(
                   base_options=BaseOptions(model_asset_path="hand_landmarker.task"),
                   running_mode=vision.RunningMode.VIDEO, num_hands=2,
@@ -108,9 +186,9 @@ jobs:
               cap = cv2.VideoCapture(pfad)
               fps = cap.get(cv2.CAP_PROP_FPS) or 25
               n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
-              schritt = max(1, round(fps * 0.08))
-              von, bis = int(n * 0.12), int(n * 0.9) if n else 10**9
-              beispiele = []
+              schritt = max(1, round(fps / FPS))
+              von, bis = int(n * 0.05), (int(n * 0.95) if n else 10**9)
+              recs = []
               with vision.HandLandmarker.create_from_options(opts) as erkenner:
                   i = 0
                   while True:
@@ -120,42 +198,47 @@ jobs:
                       if i >= von and (i - von) % schritt == 0:
                           rgb = cv2.cvtColor(bild, cv2.COLOR_BGR2RGB)
                           res = erkenner.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), int(i * 1000 / fps))
-                          if res.hand_landmarks:
-                              beispiele.append({"label": label, "features": merkmale(res.hand_landmarks), "src": "video"})
+                          recs.append(frame_rec(res.hand_landmarks))
                       i += 1
               cap.release()
-              return beispiele
+              return make_templates(recs, label, g)
 
-          # Bestehende Daten behalten (z. B. BSL), nur DGS-Videodaten erneuern
-          daten = {"DGS": [], "BSL": [], "credits": []}
+          # Alte Daten (ohne Bewegung) werden verworfen, BSL-Daten im neuen Format bleiben
+          daten = {"version": 2, "DGS": [], "BSL": [], "credits": [], "dict": {}}
           if os.path.exists("gebaerden-daten.json"):
               with open("gebaerden-daten.json", encoding="utf-8") as f:
-                  daten.update(json.load(f))
-          daten["DGS"] = [s for s in daten["DGS"] if s.get("src") != "video"]
-          daten["credits"] = [c for c in daten.get("credits", []) if c.get("lang", "DGS") != "DGS"]
+                  alt = json.load(f)
+              if alt.get("version") == 2:
+                  daten["BSL"] = alt.get("BSL", [])
+                  daten["DGS"] = [s for s in alt.get("DGS", []) if s.get("src") != "video"]
+                  daten["credits"] = [c for c in alt.get("credits", []) if c.get("lang") != "DGS"]
+                  daten["dict"] = alt.get("dict", {})
 
-          for label, wort in WOERTER.items():
+          ok_woerter = 0
+          for label, (such, de, en) in WOERTER.items():
+              daten["dict"][label] = {"de": de, "en": en}
               try:
-                  eintrag = eintrag_finden(wort)
+                  eintrag = eintrag_finden(such)
                   if not eintrag:
                       print(f"✗ {label}: kein Eintrag gefunden"); continue
                   n = 0
-                  for v in videos_finden(eintrag):
+                  for k, v in enumerate(videos_finden(eintrag)):
                       with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
                           tmp.write(WEB.get(v["video"], timeout=60).content)
-                      b = aus_video_lernen(tmp.name, label)
+                      b = aus_video_lernen(tmp.name, label, f"{label}-sd{k}")
                       os.unlink(tmp.name)
                       if b:
                           daten["DGS"] += b; n += len(b)
                           daten["credits"].append({"label": label, "lang": "DGS", "href": v["href"],
                                                    "copyright": "SignDict.org", "license": v["license"]})
-                  print(f"{'✓' if n else '✗'} {label}: {n} Handhaltungen aus {eintrag}")
+                  ok_woerter += 1 if n else 0
+                  print(f"{'✓' if n else '✗'} {label}: {n} Bewegungsmuster aus {eintrag}")
               except Exception as e:
                   print(f"✗ {label}: Fehler {e}")
 
           with open("gebaerden-daten.json", "w", encoding="utf-8") as f:
               json.dump(daten, f, ensure_ascii=False, separators=(",", ":"))
-          print("Fertig:", len(daten["DGS"]), "DGS-Beispiele gespeichert")
+          print(f"Fertig: {ok_woerter} von {len(WOERTER)} Wörtern gelernt, {len(daten['DGS'])} DGS-Muster gespeichert")
           PYEOF
           python lernen.py
 
@@ -164,5 +247,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gebaerden-daten.json
-          git commit -m "Trainingsdaten aus SignDict-Videos aktualisiert" || echo "Keine Änderungen"
+          git commit -m "Trainingsdaten mit Bewegung aus SignDict-Videos" || echo "Keine Änderungen"
           git push
