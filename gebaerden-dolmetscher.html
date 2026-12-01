@@ -108,7 +108,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
 .box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;font-size:17px;word-break:break-word}
 .box.out{color:var(--accS);font-weight:700}
 .box:empty::before{content:attr(data-empty);color:#a3a8b8;font-size:14px;font-weight:400}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}
 .chip{min-height:32px;padding:4px 11px;font-size:13px;border-radius:999px;background:var(--card2)}
 .chip.done{background:#e7e7ff;color:var(--accS);font-weight:600}
 .list{display:grid;gap:6px;max-height:240px;overflow:auto}
@@ -200,8 +200,8 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
   <section class="sec">
     <h2>So funktioniert's</h2>
     <div class="steps">
-      <div class="stepc"><div class="n">1</div><b>Trainieren</b><p>Wort wählen und die Gebärde 3–5 Mal kurz vor der Kamera zeigen.</p></div>
-      <div class="stepc"><div class="n">2</div><b>Gebärden</b><p>Die Kamera erkennt beide Hände mit 21 Punkten pro Hand.</p></div>
+      <div class="stepc"><div class="n">1</div><b>Gelernt</b><p>Rund 100 DGS-Wörter sind schon aus Videos gelernt. Eigene kommen per Kamera oder Video dazu.</p></div>
+      <div class="stepc"><div class="n">2</div><b>Gebärden</b><p>Die Kamera verfolgt beide Hände und ihre Bewegung – 21 Punkte pro Hand.</p></div>
       <div class="stepc"><div class="n">3</div><b>Verstehen</b><p>Der Satz wird übersetzt und auf Wunsch vorgelesen.</p></div>
     </div>
   </section>
@@ -247,9 +247,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
 
       <div class="card hidden" data-panel="train">
         <div class="auto">
-          <div><b>Automatisch trainieren</b><span class="small muted" id="autoInfo">Lädt Gebärden-Videos von SignDict.org und lernt alle Wörter. Keine Kamera nötig.</span></div>
-          <button class="btn-acc" id="autoBtn">Alle Wörter lernen</button>
-          <div class="prog"><i id="autoBar"></i></div>
+          <div><b>DGS-Wörter kommen automatisch</b><span class="small muted">Sie werden über das GitHub-Skript „Gebärden lernen“ aus SignDict-Videos gelernt. Hier kannst du zusätzlich eigene Gebärden beibringen.</span></div>
         </div>
         <button class="btn-ghost" id="vidBtn">🎬 Eigene Videos hochladen</button>
         <input type="file" id="vidFile" accept="video/*" multiple hidden>
@@ -258,7 +256,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
         <div class="row" style="gap:6px"><button class="chip on-set" data-set="words">Wörter</button><button class="chip" data-set="abc">A–Z</button></div>
         <div class="chips" id="suggest"></div>
         <button class="btn-big btn-red" id="recBtn">● Aufnehmen · 3 Sek.</button>
-        <div class="small muted">Tipp: 3–5 Aufnahmen pro Gebärde, dabei Winkel und Abstand leicht ändern. Grün = schon trainiert.</div>
+        <div class="small muted">Tipp: Die Gebärde in den 3 Sekunden einmal komplett mit Bewegung ausführen. 2–3 Aufnahmen pro Wort. Lila = schon gelernt.</div>
         <div><div class="label">Trainiert für <span class="from">DGS</span> (<span id="trainCount">0</span>)</div><div class="list" id="labels"></div></div>
       </div>
 
@@ -266,7 +264,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
         <div><div class="label">Trainingsdaten sichern</div>
           <div class="row"><button id="exportBtn">Exportieren</button><button id="importBtn">Importieren</button></div>
           <input type="file" id="importFile" accept=".json" hidden></div>
-        <div><div class="label">Zurücksetzen</div><button class="btn-ghost" id="wipeBtn" style="width:100%">Alle Daten dieser Sprache löschen</button></div>
+        <div><div class="label">Zurücksetzen</div><button class="btn-ghost" id="wipeBtn" style="width:100%">Eigene Daten dieser Sprache löschen</button></div>
         <div><div class="label">Video-Quellen & Lizenzen</div><div class="src" id="credits"></div></div>
         <div class="small muted">Die Daten bleiben nur in diesem Browser. Exportiere sie, um sie auf einem anderen Gerät zu nutzen.</div>
       </div>
@@ -315,7 +313,7 @@ const $$ = s => document.querySelectorAll(s);
   </svg>`);
 }
 
-// ---------- Wörterbuch ----------
+// ---------- Wörterbuch (wird durch gebaerden-daten.json erweitert) ----------
 const DICT = {
   HALLO:{de:"Hallo",en:"Hello"}, DANKE:{de:"Danke",en:"Thank you"}, BITTE:{de:"Bitte",en:"Please"},
   JA:{de:"Ja",en:"Yes"}, NEIN:{de:"Nein",en:"No"}, ICH:{de:"Ich",en:"I"}, DU:{de:"Du",en:"You"},
@@ -330,20 +328,24 @@ const tr = (l, to) => DICT[l] ? DICT[l][to] : (l.length === 1 ? l : `[${l}]`);
 // ---------- Zustand ----------
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
-let data = store.get("gebaerden-data", { DGS: [], BSL: [] });
+const KEY = "gebaerden-data-v2"; // v2 = mit Bewegung; alte Daten ohne Bewegung passen nicht mehr
+let data = store.get(KEY, { DGS: [], BSL: [] });
 let lang = store.get("gebaerden-lang", "DGS");
+let credits = store.get("gebaerden-credits", []);
 const other = () => lang === "DGS" ? "BSL" : "DGS";
-const save = () => store.set("gebaerden-data", data);
-// Standard-Daten: liegen als gebaerden-daten.json im Repo und gelten für alle Besucher
+const save = () => { if (!store.set(KEY, data)) toast("Speicher voll – bitte Daten exportieren"); };
+
+// Standard-Daten aus dem Repo (gelten für alle Besucher)
 let base = { DGS: [], BSL: [], credits: [] };
 const all = () => [...(base[lang] || []), ...data[lang]];
 const counts = () => { const c = {}; for (const s of all()) c[s.label] = (c[s.label] || 0) + 1; return c; };
 fetch("gebaerden-daten.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => {
-  if (!j) return;
+  if (!j || j.version !== 2) return;
+  if (j.dict) Object.assign(DICT, j.dict);
   base = { DGS: j.DGS || [], BSL: j.BSL || [], credits: j.credits || [] };
-  renderLabels(); renderSentence(); renderCredits();
+  buildTemplates(); renderLabels(); renderSentence(); renderCredits();
 }).catch(() => {});
 
 function renderLang() {
@@ -351,13 +353,12 @@ function renderLang() {
   $$(".to").forEach(e => e.textContent = other());
   $$(".fromLong").forEach(e => e.textContent = LANGS[lang].long);
   $$(".toLong").forEach(e => e.textContent = LANGS[other()].long);
-  sentence = []; lastAdded = null; renderSentence(); renderLabels();
-  $("autoBtn").textContent = lang === "DGS" ? "Alle Wörter lernen" : "Nur für DGS – stell oben auf DGS um";
+  sentence = []; lastAdded = null; buildTemplates(); renderSentence(); renderLabels();
 }
 $$(".swap").forEach(b => b.onclick = () => { lang = other(); store.set("gebaerden-lang", lang); renderLang(); toast(`Richtung: ${lang} → ${other()}`); });
 
 let tt;
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2200); }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2400); }
 
 // ---------- Navigation ----------
 function showTab(tab) {
@@ -367,7 +368,7 @@ function showTab(tab) {
 function openApp(tab) {
   $("home").classList.add("hidden"); $("app").classList.remove("hidden"); window.scrollTo(0, 0);
   showTab(tab); startCamera();
-  if (!store.get("gebaerden-tut", false)) openTut();
+  if (!store.get("gebaerden-tut2", false)) openTut();
 }
 $$("[data-go]").forEach(b => b.onclick = () => openApp(b.dataset.go));
 $$(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -382,13 +383,13 @@ $$("[data-act]").forEach(b => b.onclick = () => {
 // ---------- Tutorial ----------
 const STEPS = [
   { i:"i-swap", c:"c-g", t:"Richtung wählen", x:"Wähle, welche Gebärdensprache du machst: DGS → BSL oder umgekehrt. Mit dem Pfeil-Button tauschst du die Richtung." },
-  { i:"i-rec", c:"c-r", t:"Gebärden trainieren", x:"Im Tab „Trainieren“ ein Wort antippen und 3 Sekunden die Gebärde zeigen. Pro Wort 3–5 Aufnahmen machen." },
-  { i:"i-cam", c:"c-b", t:"Übersetzen", x:"Gebärde kurz still halten – sie landet im Satz und wird übersetzt. Hände kurz aus dem Bild = Pause, dann kann dasselbe Wort nochmal kommen." },
-  { i:"i-help", c:"c-y", t:"Tipps", x:"Gutes Licht, beide Hände komplett im Bild. Am Handy oben rechts zwischen Front- und Rückkamera wechseln. Daten regelmäßig exportieren." }
+  { i:"i-cam", c:"c-b", t:"Ganz normal gebärden", x:"Führe die Gebärde mit ihrer Bewegung einmal komplett aus. Kurz nach dem Ende erscheint das Wort im Satz und wird übersetzt." },
+  { i:"i-rec", c:"c-r", t:"Eigene Gebärden", x:"Fehlt ein Wort? Im Tab „Trainieren“ ein Wort wählen, auf Aufnehmen tippen und die Gebärde 2–3 Mal komplett vormachen." },
+  { i:"i-help", c:"c-y", t:"Tipps", x:"Gutes Licht, Oberkörper und beide Hände im Bild. Für dasselbe Wort zweimal hintereinander die Hände kurz runternehmen." }
 ];
 let step = 0;
 function openTut() { step = 0; renderTut(); $("tut").classList.remove("hidden"); }
-function closeTut() { $("tut").classList.add("hidden"); store.set("gebaerden-tut", true); }
+function closeTut() { $("tut").classList.add("hidden"); store.set("gebaerden-tut2", true); }
 function renderTut() {
   const s = STEPS[step];
   $("tIco").className = "step-ico " + s.c;
@@ -404,55 +405,125 @@ $("tut").onclick = e => { if (e.target.id === "tut") closeTut(); };
 // ---------- Wörterbuch-Overlay ----------
 function openDict() {
   const c = counts();
-  $("dictBody").innerHTML = Object.entries(DICT).map(([k, v]) =>
-    `<tr data-w="${k}" style="cursor:pointer"><td><b>${k}</b></td><td>${v.de} · ${v.en}</td><td class="${c[k] ? "ok" : ""}">${c[k] ? "✓ trainiert" : "offen"}</td></tr>`).join("");
+  $("dictBody").innerHTML = Object.entries(DICT).sort().map(([k, v]) =>
+    `<tr data-w="${k}" style="cursor:pointer"><td><b>${k}</b></td><td>${v.de} · ${v.en}</td><td class="${c[k] ? "ok" : ""}">${c[k] ? "✓ gelernt" : "offen"}</td></tr>`).join("");
   $("dictO").classList.remove("hidden");
 }
 $("dictClose").onclick = () => $("dictO").classList.add("hidden");
 $("dictO").onclick = e => { if (e.target.id === "dictO") $("dictO").classList.add("hidden"); };
 $("dictBody").onclick = e => {
-  const tr_ = e.target.closest("tr"); if (!tr_) return;
-  $("dictO").classList.add("hidden"); $("labelInput").value = tr_.dataset.w; setSuggest("words");
+  const row = e.target.closest("tr"); if (!row) return;
+  $("dictO").classList.add("hidden"); $("labelInput").value = row.dataset.w; setSuggest("words");
   if ($("app").classList.contains("hidden")) openApp("train"); else showTab("train");
 };
 
-// ---------- Merkmale & Klassifikation ----------
-function handVec(lm) {
-  const w = lm[0], m = lm[9];
-  const size = Math.hypot(m.x - w.x, m.y - w.y, m.z - w.z) || 1e-6;
-  const v = []; for (const p of lm) v.push((p.x - w.x) / size, (p.y - w.y) / size, (p.z - w.z) / size);
-  return { v, size, w };
+// ================= BEWEGUNGSERKENNUNG =================
+// Jedes Kamerabild wird zu einem "Frame" (Handform beider Hände + Handgelenk-Position).
+// Eine Gebärde = Folge von Frames, auf T Schritte gestreckt. Verglichen wird die ganze Folge.
+// WICHTIG: muss exakt wie frame_rec/seq_vec/make_templates im GitHub-Skript rechnen.
+const PTS = [2, 4, 5, 8, 9, 12, 13, 16, 17, 20], T = 10, WT = 2.5, WN = 2, DIM = 47;
+const CROPS = [[0, 1], [0.12, 1], [0, 0.88], [0.12, 0.88]];
+
+function frameRec(hands) {
+  const hs = hands.map(lm => {
+    const w = lm[0], m = lm[9], size = Math.hypot(m.x - w.x, m.y - w.y) || 1e-6, shape = [];
+    for (const i of PTS) shape.push((lm[i].x - w.x) / size, (lm[i].y - w.y) / size);
+    return { shape, x: w.x, y: w.y, size };
+  });
+  hs.sort((a, b) => b.x - a.x);
+  return hs.slice(0, 2);
 }
-function features(res) {
-  const h = res.landmarks.map(handVec).sort((a, b) => b.w.x - a.w.x);
-  const z = new Array(63).fill(0), A = h[0], B = h[1];
-  const f = [...(A ? A.v : z), ...(B ? B.v : z)];
-  if (A && B) { const s = (A.size + B.size) / 2; f.push((B.w.x - A.w.x) / s, (B.w.y - A.w.y) / s, 1); } else f.push(0, 0, 0);
-  f.push(h.length * 5);
-  return f;
+function seqVec(recs) {
+  const fr = recs.filter(r => r.length);
+  if (fr.length < 4) return null;
+  let ss = 0, sn = 0; for (const r of fr) for (const h of r) { ss += h.size; sn++; }
+  const S = ss / sn, Z = new Array(20).fill(0);
+  const mean = s => { let x = 0, y = 0, n = 0; for (const r of fr) if (r.length > s) { x += r[s].x; y += r[s].y; n++; } return n ? [x / n, y / n] : [0, 0]; };
+  const c = [mean(0), mean(1)];
+  const rows = fr.map(r => {
+    const row = [...r[0].shape, ...(r[1] ? r[1].shape : Z)];
+    for (const s of [0, 1]) row.push(...(r[s] ? [(r[s].x - c[s][0]) / S * WT, (r[s].y - c[s][1]) / S * WT] : [0, 0]));
+    row.push(...(r[1] ? [(r[1].x - r[0].x) / S * WT, (r[1].y - r[0].y) / S * WT] : [0, 0]));
+    row.push(r.length * WN);
+    return row;
+  });
+  const L = rows.length, out = [];
+  for (let i = 0; i < T; i++) {
+    const t = i * (L - 1) / (T - 1), a = Math.floor(t), b = Math.min(a + 1, L - 1), f = t - a;
+    for (let k = 0; k < DIM; k++) out.push(rows[a][k] * (1 - f) + rows[b][k] * f);
+  }
+  return out;
 }
-function classify(f) {
-  const set = all(); if (set.length < 5) return null;
-  const d = set.map(s => { let x = 0; for (let i = 0; i < f.length; i++) { const t = f[i] - s.features[i]; x += t * t; } return { l: s.label, x }; }).sort((a, b) => a.x - b.x);
-  const k = Math.min(7, d.length), votes = {};
-  for (let i = 0; i < k; i++) votes[d[i].l] = (votes[d[i].l] || 0) + 1;
-  const [l, v] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
-  return { l, c: v / k };
+function makeTemplates(recs, label, g, src) {
+  const idx = recs.map((r, i) => r.length ? i : -1).filter(i => i >= 0);
+  if (idx.length < 4) return [];
+  const seg = recs.slice(idx[0], idx[idx.length - 1] + 1), L = seg.length, out = [];
+  for (const [a, b] of CROPS) {
+    const s = Math.floor(a * L), e = Math.max(Math.floor(b * L), s + 4);
+    const v = seqVec(seg.slice(s, e));
+    if (v) out.push({ label, seq: v.map(x => Math.round(x * 100) / 100), g, src });
+  }
+  return out;
+}
+// Spiegelung: damit Links- und Rechtshänder erkannt werden
+function mirror(v) {
+  const o = new Float32Array(v.length);
+  for (let f = 0; f < T; f++) {
+    const b = f * DIM, n = v[b + 46];
+    const neg = (dst, src, len) => { for (let k = 0; k < len; k++) o[b + dst + k] = (k % 2 === 0 ? -1 : 1) * v[b + src + k]; };
+    if (n > 3) { neg(0, 20, 20); neg(20, 0, 20); neg(40, 42, 2); neg(42, 40, 2); o[b + 44] = v[b + 44]; o[b + 45] = -v[b + 45]; }
+    else { neg(0, 0, 20); neg(20, 20, 20); neg(40, 40, 2); neg(42, 42, 2); o[b + 44] = v[b + 44]; o[b + 45] = v[b + 45]; }
+    o[b + 46] = n;
+  }
+  return o;
+}
+function dist(a, b) { let d = 0; for (let i = 0; i < a.length; i++) { const t = a[i] - b[i]; d += t * t; } return d; }
+
+let templates = [], thr = Infinity;
+function buildTemplates() {
+  templates = [];
+  const byLabel = {};
+  for (const s of all()) {
+    if (!s.seq || s.seq.length !== T * DIM) continue;
+    const a = Float32Array.from(s.seq), t1 = { label: s.label, seq: a, g: s.g }, t2 = { label: s.label, seq: mirror(a), g: s.g };
+    templates.push(t1, t2);
+    (byLabel[s.label] = byLabel[s.label] || []).push(t1);
+  }
+  // Schwelle automatisch: typischer Abstand zwischen zwei verschiedenen Aufnahmen desselben Worts
+  const nn = [];
+  for (const list of Object.values(byLabel))
+    for (const t of list) {
+      let m = Infinity;
+      for (const u of list) if (u.g !== t.g) m = Math.min(m, dist(t.seq, u.seq));
+      if (m < Infinity) nn.push(m);
+    }
+  nn.sort((a, b) => a - b);
+  thr = nn.length >= 3 ? nn[Math.floor(nn.length / 2)] * 2.5 : Infinity;
+}
+function classifyLive(now) {
+  const best = {};
+  for (const W of [700, 1000, 1400, 1800]) {
+    const recs = buf.filter(b => b.t >= now - W).map(b => b.r);
+    if (recs.length < 6) continue;
+    const v = seqVec(recs); if (!v) continue;
+    for (const tp of templates) { const d = dist(v, tp.seq); if (!(tp.label in best) || d < best[tp.label]) best[tp.label] = d; }
+  }
+  const e = Object.entries(best).sort((a, b) => a[1] - b[1]);
+  if (!e.length) return null;
+  const [l, d] = e[0], d2 = e[1] ? e[1][1] : Infinity;
+  return { l, d, ok: d < thr && d2 / d > 1.12 };
 }
 
 // ---------- Satz ----------
-let sentence = [], stable = null, stableN = 0, lastAdded = null, noHand = 0;
-function push(l) {
-  if (l === stable) stableN++; else { stable = l; stableN = 1; }
-  if (stableN === 12 && l !== lastAdded) { sentence.push(l); lastAdded = l; renderSentence(); if (navigator.vibrate) navigator.vibrate(30); }
-}
+let sentence = [], lastAdded = null, noHand = 0;
+let buf = [], lastPush = 0, lastCls = 0, cooldownUntil = 0;
 function renderSentence() {
   $("sentence").textContent = sentence.join(" ");
-  const to = LANGS[lang].out, words = []; let buf = "";
-  for (const l of sentence) { if (l.length === 1) buf += l; else { if (buf) { words.push(buf); buf = ""; } words.push(tr(l, to)); } }
-  if (buf) words.push(buf);
+  const to = LANGS[lang].out, words = []; let b = "";
+  for (const l of sentence) { if (l.length === 1) b += l; else { if (b) { words.push(b); b = ""; } words.push(tr(l, to)); } }
+  if (b) words.push(b);
   $("translation").textContent = words.join(" ");
-  $("trHint").textContent = all().length < 5 ? `Noch keine ${lang}-Gebärden trainiert → Tab „Trainieren“.` : "";
+  $("trHint").textContent = !templates.length ? `Noch keine ${lang}-Gebärden gelernt → Tab „Trainieren“.` : `${Object.keys(counts()).length} Wörter bekannt`;
 }
 $("undoBtn").onclick = () => { sentence.pop(); lastAdded = null; renderSentence(); };
 $("clearBtn").onclick = () => { sentence = []; lastAdded = null; renderSentence(); };
@@ -461,11 +532,11 @@ $("speakBtn").onclick = () => {
   const u = new SpeechSynthesisUtterance(txt); u.lang = LANGS[lang].out === "en" ? "en-GB" : "de-DE"; speechSynthesis.speak(u);
 };
 
-// ---------- Training ----------
+// ---------- Training (Kamera) ----------
 let suggestSet = "words";
 function setSuggest(s) { suggestSet = s; $$("[data-set]").forEach(b => { b.style.background = b.dataset.set === s ? "var(--acc)" : ""; b.style.color = b.dataset.set === s ? "#fff" : ""; }); renderSuggest(); }
 function renderSuggest() {
-  const c = counts(), list = suggestSet === "abc" ? ABC : Object.keys(DICT);
+  const c = counts(), list = suggestSet === "abc" ? ABC : Object.keys(DICT).sort();
   $("suggest").innerHTML = list.map(k => `<button class="chip ${c[k] ? "done" : ""}" data-w="${k}">${k}</button>`).join("");
 }
 $$("[data-set]").forEach(b => b.onclick = () => setSuggest(b.dataset.set));
@@ -474,39 +545,90 @@ let rec = null;
 $("recBtn").onclick = async () => {
   const label = $("labelInput").value.trim().toUpperCase();
   if (!label) { $("labelInput").focus(); return toast("Erst ein Wort wählen"); }
-  if (!landmarker || rec) return;
+  if (!landmarker || rec || !stream) return toast("Kamera ist noch nicht bereit");
   const cd = $("countdown"); cd.style.display = "grid"; cd.style.color = "#fff";
   for (const n of [3, 2, 1]) { cd.textContent = n; await new Promise(r => setTimeout(r, 700)); }
   cd.textContent = "●"; cd.style.color = "var(--red)";
-  rec = { label, until: performance.now() + 3000, n: 0 };
+  rec = { label, until: performance.now() + 3000, recs: [], last: 0 };
 };
 function renderLabels() {
   const e = Object.entries(counts()).sort(), own = {};
   for (const s of data[lang]) own[s.label] = 1;
   $("trainCount").textContent = e.length;
-  $("labels").innerHTML = e.length ? e.map(([l, n]) => `<div class="item"><b>${l}</b><span>${n} Bilder${own[l] ? "" : " · Standard"}</span>${own[l] ? `<button data-del="${l}" aria-label="Löschen">✕</button>` : ""}</div>`).join("")
-    : `<div class="empty">Noch nichts trainiert</div>`;
+  $("labels").innerHTML = e.length ? e.map(([l, n]) => `<div class="item"><b>${l}</b><span>${n} Muster${own[l] ? "" : " · Standard"}</span>${own[l] ? `<button data-del="${l}" aria-label="Löschen">✕</button>` : ""}</div>`).join("")
+    : `<div class="empty">Noch nichts gelernt</div>`;
   renderSuggest();
 }
-$("labels").onclick = e => { const l = e.target.dataset.del; if (!l) return; data[lang] = data[lang].filter(s => s.label !== l); save(); renderLabels(); toast(`„${l}“ gelöscht`); };
+$("labels").onclick = e => { const l = e.target.dataset.del; if (!l) return; data[lang] = data[lang].filter(s => s.label !== l); save(); buildTemplates(); renderLabels(); toast(`„${l}“ gelöscht`); };
+
+// ---------- Training (Videos) ----------
+let busy = false, lastTs = 0;
+function ts() { lastTs = Math.max(performance.now(), lastTs + 1); return lastTs; }
+function renderCredits() {
+  const list = [...(base.credits || []), ...credits];
+  $("credits").innerHTML = list.length ? list.map(c =>
+    `<div><b>${c.label}</b>: <a href="${c.href}" target="_blank" rel="noopener">${c.copyright || "SignDict"}</a> · ${c.license || ""}</div>`).join("")
+    + `<div>Videos von <a href="https://signdict.org" target="_blank" rel="noopener">SignDict.org</a></div>`
+    : "Noch keine Videos verwendet.";
+}
+async function learnFromVideo(src, label, l, g) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = src;
+  await new Promise((ok, err) => { v.onloadeddata = ok; v.onerror = () => err(new Error("Video lädt nicht")); });
+  const d = v.duration || 3, recs = [];
+  for (let t = d * 0.05; t < d * 0.95; t += 1 / 15) {
+    v.currentTime = t;
+    await new Promise(r => { v.onseeked = r; });
+    recs.push(frameRec(landmarker.detectForVideo(v, ts()).landmarks));
+  }
+  v.removeAttribute("src"); v.load();
+  const tpl = makeTemplates(recs, label, g, "video");
+  data[l].push(...tpl);
+  return tpl.length;
+}
+$("vidBtn").onclick = () => $("vidFile").click();
+$("vidFile").onchange = async e => {
+  const files = [...e.target.files]; if (!files.length || busy) return;
+  busy = true;
+  try {
+    toast("Lade Handerkennung …"); await loadModel();
+    let ok = 0;
+    for (const f of files) {
+      const label = f.name.replace(/\.[^.]+$/, "").replace(/[_\-\s]*\d+$/, "").trim().toUpperCase();
+      if (!label) continue;
+      toast(`Lerne „${label}“ …`);
+      try { if (await learnFromVideo(URL.createObjectURL(f), label, lang, `${label}-up${Date.now()}`)) ok++; }
+      catch { toast(`„${f.name}“ konnte nicht gelesen werden`); }
+    }
+    save(); buildTemplates(); renderLabels(); renderSentence();
+    toast(`✔ ${ok} von ${files.length} Video(s) gelernt`);
+  } catch (err) { toast("Fehler: " + err.message); }
+  busy = false; e.target.value = "";
+};
 
 // ---------- Daten ----------
 $("exportBtn").onclick = () => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...data, credits })], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 2, ...data, credits })], { type: "application/json" }));
   a.download = "gebaerden-daten.json"; a.click(); toast("Export gestartet");
 };
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const imp = JSON.parse(await f.text()); for (const k of ["DGS", "BSL"]) data[k] = [...(data[k] || []), ...(imp[k] || [])]; if (imp.credits) { credits = [...credits, ...imp.credits]; store.set("gebaerden-credits", credits); renderCredits(); } save(); renderLabels(); renderSentence(); toast("Import erfolgreich"); }
-  catch { toast("Datei konnte nicht gelesen werden"); }
+  try {
+    const imp = JSON.parse(await f.text());
+    if (imp.version !== 2) return toast("Alte Datei ohne Bewegung – bitte neu trainieren");
+    for (const k of ["DGS", "BSL"]) data[k] = [...(data[k] || []), ...(imp[k] || [])];
+    if (imp.dict) Object.assign(DICT, imp.dict);
+    if (imp.credits) { credits = [...credits, ...imp.credits]; store.set("gebaerden-credits", credits); renderCredits(); }
+    save(); buildTemplates(); renderLabels(); renderSentence(); toast("Import erfolgreich");
+  } catch { toast("Datei konnte nicht gelesen werden"); }
 };
 let wipeArmed = false;
-const resetWipe = () => { wipeArmed = false; $("wipeBtn").textContent = "Alle Daten dieser Sprache löschen"; $("wipeBtn").className = "btn-ghost"; };
+const resetWipe = () => { wipeArmed = false; $("wipeBtn").textContent = "Eigene Daten dieser Sprache löschen"; $("wipeBtn").className = "btn-ghost"; };
 $("wipeBtn").onclick = () => {
   if (!wipeArmed) { wipeArmed = true; $("wipeBtn").textContent = "Wirklich löschen? Nochmal tippen"; $("wipeBtn").className = "btn-red"; setTimeout(resetWipe, 3000); return; }
-  data[lang] = []; save(); renderLabels(); renderSentence(); toast(`${lang}-Daten gelöscht`); resetWipe();
+  data[lang] = []; save(); buildTemplates(); renderLabels(); renderSentence(); toast(`Eigene ${lang}-Daten gelöscht`); resetWipe();
 };
 
 // ---------- Kamera & Erkennung ----------
@@ -544,9 +666,10 @@ async function startCamera() {
     $$(".spin").forEach(s => s.style.display = "none");
   }
 }
-function stopCamera() { running = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+function stopCamera() { running = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; buf = []; }
 $("flipBtn").onclick = async () => { facing = facing === "user" ? "environment" : "user"; stopCamera(); await startCamera(); };
 
+function showPred(html, strong) { const p = $("pred"); p.innerHTML = html; p.style.opacity = strong ? 1 : .55; p.classList.remove("hidden"); }
 function loop() {
   if (!running) return;
   if (!busy && video.readyState >= 2 && video.currentTime !== lastT) {
@@ -557,140 +680,35 @@ function loop() {
       drawer.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: i ? "#f59e0b" : "#7b7bff", lineWidth: 4 });
       drawer.drawLandmarks(lm, { color: "#fff", radius: 2.5 });
     });
-    const n = res.landmarks.length, pred = $("pred");
+    const n = res.landmarks.length, now = performance.now();
     $("camStatus").textContent = n ? `${n} ${n === 1 ? "Hand" : "Hände"}` : "Keine Hand";
+
     if (rec) {
-      if (n) { data[lang].push({ label: rec.label, features: features(res) }); rec.n++; }
-      if (performance.now() > rec.until) {
-        save(); renderLabels(); renderSentence(); $("countdown").style.display = "none";
-        toast(rec.n ? `✔ ${rec.n} Bilder für „${rec.label}“ gespeichert` : "Keine Hand erkannt – nochmal versuchen");
+      if (now - rec.last >= 60) { rec.recs.push(frameRec(res.landmarks)); rec.last = now; }
+      if (now > rec.until) {
+        const tpl = makeTemplates(rec.recs, rec.label, `${rec.label}-cam${Date.now()}`, "cam");
+        data[lang].push(...tpl); save(); buildTemplates(); renderLabels(); renderSentence();
+        $("countdown").style.display = "none";
+        toast(tpl.length ? `✔ „${rec.label}“ gelernt (${tpl.length} Muster)` : "Keine Hand erkannt – nochmal versuchen");
         rec = null;
       }
-    } else if (n) {
-      noHand = 0;
-      const p = classify(features(res));
-      if (p && p.c >= 0.7) { pred.innerHTML = `${p.l}<small>${tr(p.l, LANGS[lang].out)} · ${Math.round(p.c * 100)} %</small>`; pred.classList.remove("hidden"); push(p.l); }
-      else { pred.classList.add("hidden"); stable = null; }
     } else {
-      pred.classList.add("hidden");
-      if (++noHand > 15) { lastAdded = null; stable = null; }
+      if (now - lastPush >= 60) { buf.push({ t: now, r: frameRec(res.landmarks) }); lastPush = now; buf = buf.filter(b => b.t > now - 2000); }
+      if (n) noHand = 0; else if (++noHand > 15) lastAdded = null;
+      if (templates.length && now > cooldownUntil && now - lastCls > 200) {
+        lastCls = now;
+        const p = n ? classifyLive(now) : null;
+        if (p && p.ok) {
+          showPred(`${p.l}<small>${tr(p.l, LANGS[lang].out)}</small>`, true);
+          if (p.l !== lastAdded) { sentence.push(p.l); lastAdded = p.l; renderSentence(); if (navigator.vibrate) navigator.vibrate(30); }
+          cooldownUntil = now + 900; buf = [];
+        } else if (p && p.d < thr * 1.6) showPred(`${p.l}?<small>unsicher</small>`, false);
+        else if (now > cooldownUntil + 600) $("pred").classList.add("hidden");
+      }
     }
   }
   requestAnimationFrame(loop);
 }
-
-// ---------- Training aus Videos ----------
-let busy = false, lastTs = 0;
-function ts() { lastTs = Math.max(performance.now(), lastTs + 1); return lastTs; }
-let credits = store.get("gebaerden-credits", []);
-function renderCredits() {
-  const list = [...(base.credits || []), ...credits];
-  $("credits").innerHTML = list.length ? list.map(c =>
-    `<div><b>${c.label}</b>: <a href="${c.href}" target="_blank" rel="noopener">${c.copyright || "SignDict"}</a> · ${c.license || ""}</div>`).join("")
-    + `<div>Videos von <a href="https://signdict.org" target="_blank" rel="noopener">SignDict.org</a></div>`
-    : "Noch keine Videos verwendet.";
-}
-
-// Lernt aus einem Video: springt in kleinen Schritten durch und speichert jede Handhaltung
-async function learnFromVideo(src, label, l, cors) {
-  const v = document.createElement("video");
-  v.muted = true; v.playsInline = true; v.preload = "auto";
-  if (cors) v.crossOrigin = "anonymous";
-  v.src = src;
-  await new Promise((ok, err) => { v.onloadeddata = ok; v.onerror = () => err(new Error("Video lädt nicht")); });
-  const d = v.duration || 3, samples = [];
-  for (let t = d * 0.12; t < d * 0.9; t += 0.08) {
-    v.currentTime = t;
-    await new Promise(r => { v.onseeked = r; });
-    const res = landmarker.detectForVideo(v, ts()); // wirft bei blockiertem Video
-    if (res.landmarks.length) samples.push({ label, features: features(res), src: "video" });
-  }
-  v.removeAttribute("src"); v.load();
-  data[l].push(...samples);
-  return samples.length;
-}
-
-async function gql(query) {
-  for (const url of ["https://signdict.org/graphql-api", "https://signdict.org/api/graphql"]) {
-    try {
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }) });
-      if (r.ok) { const j = await r.json(); if (j.data) return j.data; }
-    } catch {}
-  }
-  return null;
-}
-async function findVideos(word) {
-  const w = JSON.stringify(word);
-  const v = "videoUrl license copyright originalHref";
-  let d = await gql(`{ search(word: ${w}) { text currentVideo { ${v} } videos { ${v} } } }`);
-  if (!d) d = await gql(`{ search(word: ${w}) { text currentVideo { ${v} } } }`);
-  if (!d) return null;
-  const hits = d.search || [];
-  const hit = hits.find(h => h.text && h.text.toLowerCase() === word.toLowerCase()) || hits[0];
-  if (!hit) return [];
-  const all = [hit.currentVideo, ...(hit.videos || [])].filter(x => x && x.videoUrl);
-  const seen = new Set();
-  return all.filter(x => !seen.has(x.videoUrl) && seen.add(x.videoUrl)).slice(0, 3);
-}
-
-$("autoBtn").onclick = async () => {
-  if (busy) return;
-  if (lang !== "DGS") return toast("Automatisches Training gibt es nur für DGS");
-  busy = true; $("autoBtn").disabled = true;
-  const info = $("autoInfo"), bar = $("autoBar"), words = Object.keys(DICT);
-  let ok = 0, blocked = false;
-  try {
-    info.textContent = "Lade Handerkennung …"; await loadModel();
-    for (let i = 0; i < words.length; i++) {
-      const key = words[i], de = DICT[key].de;
-      info.textContent = `${i + 1}/${words.length}: „${de}“ wird gelernt …`;
-      bar.style.width = `${(i / words.length) * 100}%`;
-      const vids = await findVideos(de);
-      if (vids === null) { blocked = true; break; }
-      if (!vids.length) continue;
-      data.DGS = data.DGS.filter(s => !(s.label === key && s.src === "video"));
-      credits = credits.filter(c => c.label !== key);
-      let n = 0;
-      for (const vd of vids) {
-        try { n += await learnFromVideo(vd.videoUrl, key, "DGS", true); }
-        catch (e) {
-          try { // zweiter Versuch: Video als Datei holen
-            const blob = await (await fetch(vd.videoUrl)).blob();
-            n += await learnFromVideo(URL.createObjectURL(blob), key, "DGS", false);
-          } catch { blocked = true; }
-        }
-        if (n) credits.push({ label: key, href: vd.originalHref || "https://signdict.org", copyright: vd.copyright, license: vd.license });
-      }
-      if (n) ok++;
-      if (blocked && !ok) break;
-    }
-  } catch (e) { info.textContent = "Fehler: " + e.message; }
-  save(); store.set("gebaerden-credits", credits); renderCredits(); renderLabels(); renderSentence();
-  bar.style.width = "100%";
-  if (ok) info.textContent = `✔ ${ok} von ${words.length} Wörtern gelernt. Jetzt im Tab „Übersetzen“ testen!`;
-  else if (blocked) info.textContent = "SignDict blockiert den direkten Zugriff. Lade die Videos von signdict.org herunter und nutze „Eigene Videos hochladen“.";
-  else info.textContent = "Keine Videos gefunden.";
-  busy = false; $("autoBtn").disabled = false;
-};
-
-$("vidBtn").onclick = () => $("vidFile").click();
-$("vidFile").onchange = async e => {
-  const files = [...e.target.files]; if (!files.length || busy) return;
-  busy = true;
-  try {
-    toast("Lade Handerkennung …"); await loadModel();
-    let total = 0;
-    for (const f of files) {
-      const label = f.name.replace(/\.[^.]+$/, "").replace(/[_\-\s]*\d+$/, "").trim().toUpperCase();
-      if (!label) continue;
-      toast(`Lerne „${label}“ …`);
-      try { total += await learnFromVideo(URL.createObjectURL(f), label, lang, false); } catch { toast(`„${f.name}“ konnte nicht gelesen werden`); }
-    }
-    save(); renderLabels(); renderSentence();
-    toast(`✔ ${files.length} Video(s) gelernt, ${total} Handhaltungen gespeichert`);
-  } catch (err) { toast("Fehler: " + err.message); }
-  busy = false; e.target.value = "";
-};
 
 setSuggest("words");
 renderLang();
