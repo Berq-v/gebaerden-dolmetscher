@@ -336,7 +336,15 @@ let data = store.get("gebaerden-data", { DGS: [], BSL: [] });
 let lang = store.get("gebaerden-lang", "DGS");
 const other = () => lang === "DGS" ? "BSL" : "DGS";
 const save = () => store.set("gebaerden-data", data);
-const counts = () => { const c = {}; for (const s of data[lang]) c[s.label] = (c[s.label] || 0) + 1; return c; };
+// Standard-Daten: liegen als gebaerden-daten.json im Repo und gelten für alle Besucher
+let base = { DGS: [], BSL: [], credits: [] };
+const all = () => [...(base[lang] || []), ...data[lang]];
+const counts = () => { const c = {}; for (const s of all()) c[s.label] = (c[s.label] || 0) + 1; return c; };
+fetch("gebaerden-daten.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => {
+  if (!j) return;
+  base = { DGS: j.DGS || [], BSL: j.BSL || [], credits: j.credits || [] };
+  renderLabels(); renderSentence(); renderCredits();
+}).catch(() => {});
 
 function renderLang() {
   $$(".from").forEach(e => e.textContent = lang);
@@ -424,7 +432,7 @@ function features(res) {
   return f;
 }
 function classify(f) {
-  const set = data[lang]; if (set.length < 5) return null;
+  const set = all(); if (set.length < 5) return null;
   const d = set.map(s => { let x = 0; for (let i = 0; i < f.length; i++) { const t = f[i] - s.features[i]; x += t * t; } return { l: s.label, x }; }).sort((a, b) => a.x - b.x);
   const k = Math.min(7, d.length), votes = {};
   for (let i = 0; i < k; i++) votes[d[i].l] = (votes[d[i].l] || 0) + 1;
@@ -444,7 +452,7 @@ function renderSentence() {
   for (const l of sentence) { if (l.length === 1) buf += l; else { if (buf) { words.push(buf); buf = ""; } words.push(tr(l, to)); } }
   if (buf) words.push(buf);
   $("translation").textContent = words.join(" ");
-  $("trHint").textContent = data[lang].length < 5 ? `Noch keine ${lang}-Gebärden trainiert → Tab „Trainieren“.` : "";
+  $("trHint").textContent = all().length < 5 ? `Noch keine ${lang}-Gebärden trainiert → Tab „Trainieren“.` : "";
 }
 $("undoBtn").onclick = () => { sentence.pop(); lastAdded = null; renderSentence(); };
 $("clearBtn").onclick = () => { sentence = []; lastAdded = null; renderSentence(); };
@@ -473,9 +481,10 @@ $("recBtn").onclick = async () => {
   rec = { label, until: performance.now() + 3000, n: 0 };
 };
 function renderLabels() {
-  const e = Object.entries(counts()).sort();
+  const e = Object.entries(counts()).sort(), own = {};
+  for (const s of data[lang]) own[s.label] = 1;
   $("trainCount").textContent = e.length;
-  $("labels").innerHTML = e.length ? e.map(([l, n]) => `<div class="item"><b>${l}</b><span>${n} Bilder</span><button data-del="${l}" aria-label="Löschen">✕</button></div>`).join("")
+  $("labels").innerHTML = e.length ? e.map(([l, n]) => `<div class="item"><b>${l}</b><span>${n} Bilder${own[l] ? "" : " · Standard"}</span>${own[l] ? `<button data-del="${l}" aria-label="Löschen">✕</button>` : ""}</div>`).join("")
     : `<div class="empty">Noch nichts trainiert</div>`;
   renderSuggest();
 }
@@ -484,13 +493,13 @@ $("labels").onclick = e => { const l = e.target.dataset.del; if (!l) return; dat
 // ---------- Daten ----------
 $("exportBtn").onclick = () => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...data, credits })], { type: "application/json" }));
   a.download = "gebaerden-daten.json"; a.click(); toast("Export gestartet");
 };
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const imp = JSON.parse(await f.text()); for (const k of ["DGS", "BSL"]) data[k] = [...(data[k] || []), ...(imp[k] || [])]; save(); renderLabels(); renderSentence(); toast("Import erfolgreich"); }
+  try { const imp = JSON.parse(await f.text()); for (const k of ["DGS", "BSL"]) data[k] = [...(data[k] || []), ...(imp[k] || [])]; if (imp.credits) { credits = [...credits, ...imp.credits]; store.set("gebaerden-credits", credits); renderCredits(); } save(); renderLabels(); renderSentence(); toast("Import erfolgreich"); }
   catch { toast("Datei konnte nicht gelesen werden"); }
 };
 let wipeArmed = false;
@@ -575,7 +584,8 @@ let busy = false, lastTs = 0;
 function ts() { lastTs = Math.max(performance.now(), lastTs + 1); return lastTs; }
 let credits = store.get("gebaerden-credits", []);
 function renderCredits() {
-  $("credits").innerHTML = credits.length ? credits.map(c =>
+  const list = [...(base.credits || []), ...credits];
+  $("credits").innerHTML = list.length ? list.map(c =>
     `<div><b>${c.label}</b>: <a href="${c.href}" target="_blank" rel="noopener">${c.copyright || "SignDict"}</a> · ${c.license || ""}</div>`).join("")
     + `<div>Videos von <a href="https://signdict.org" target="_blank" rel="noopener">SignDict.org</a></div>`
     : "Noch keine Videos verwendet.";
