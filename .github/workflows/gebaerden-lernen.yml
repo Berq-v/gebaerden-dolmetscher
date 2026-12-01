@@ -1,0 +1,168 @@
+# Lädt DGS-Videos von SignDict.org, erkennt die Hände darin und speichert
+# die Trainingsdaten als gebaerden-daten.json im Repo.
+# Start: Repo → Actions → "Gebärden lernen" → Run workflow
+name: Gebärden lernen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lernen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Programme installieren
+        run: pip install mediapipe==0.10.14 opencv-python-headless requests
+
+      - name: Handerkennungs-Modell laden
+        run: curl -sSL -o hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+
+      - name: Videos laden und lernen
+        run: |
+          cat > lernen.py <<'PYEOF'
+          import json, math, os, re, tempfile, html
+          import cv2, requests
+          import mediapipe as mp
+          from mediapipe.tasks.python import BaseOptions, vision
+
+          # Gleiche Wörter wie auf der Website (Label: deutsches Suchwort)
+          WOERTER = {
+              "HALLO": "Hallo", "DANKE": "Danke", "BITTE": "Bitte", "JA": "Ja", "NEIN": "Nein",
+              "ICH": "ich", "DU": "du", "NAME": "Name", "GUT": "gut", "HILFE": "Hilfe",
+              "WASSER": "Wasser", "ESSEN": "essen", "FREUND": "Freund", "TSCHÜSS": "tschüss",
+          }
+          MAX_VIDEOS = 3
+          WEB = requests.Session()
+          WEB.headers["User-Agent"] = "gebaerden-dolmetscher (GitHub Actions; Lernprojekt)"
+
+          def slug(s):
+              s = s.lower()
+              for a, b in (("ä", "a"), ("ö", "o"), ("ü", "u"), ("ß", "ss")):
+                  s = s.replace(a, b)
+              return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+          def eintrag_finden(wort):
+              seite = WEB.get("https://signdict.org/search", params={"q": wort}, timeout=30).text
+              links = list(dict.fromkeys(re.findall(r'/entry/(\d+-[a-z0-9\-%]+)', seite)))
+              ziel = slug(wort)
+              for l in links:
+                  if l.split("-", 1)[1] in (ziel, ziel.replace("ss", "s")):
+                      return l
+              return links[0] if links else None
+
+          def videos_finden(eintrag):
+              url = f"https://signdict.org/entry/{eintrag}"
+              seite = WEB.get(url, timeout=30).text
+              lizenz = re.search(r'creativecommons\.org/licenses/([a-z\-]+/[\d.]+(?:/[a-z]+)?)', seite)
+              lizenz = ("CC " + lizenz.group(1).upper()) if lizenz else "siehe SignDict"
+              seiten = [url] + [f"https://signdict.org/entry/{eintrag}/video/{v}"
+                                for v in dict.fromkeys(re.findall(rf'/entry/{re.escape(eintrag)}/video/(\d+)', seite))]
+              gefunden = []
+              for s in seiten:
+                  if len(gefunden) >= MAX_VIDEOS:
+                      break
+                  try:
+                      t = seite if s == url else WEB.get(s, timeout=30).text
+                  except Exception:
+                      continue
+                  for m in re.findall(r'https://cdn\.wishlephant\.com/signdict/videos/[\w\-]+\.mp4', t):
+                      if m not in [g["video"] for g in gefunden]:
+                          gefunden.append({"video": m, "href": s, "license": lizenz})
+                          break
+              return gefunden
+
+          def hand_vec(lm):
+              w, m = lm[0], lm[9]
+              size = math.dist((w.x, w.y, w.z), (m.x, m.y, m.z)) or 1e-6
+              v = []
+              for p in lm:
+                  v += [(p.x - w.x) / size, (p.y - w.y) / size, (p.z - w.z) / size]
+              return {"v": v, "size": size, "w": w}
+
+          def merkmale(haende_lm):
+              # exakt wie features() auf der Website
+              h = sorted((hand_vec(lm) for lm in haende_lm), key=lambda x: -x["w"].x)
+              null = [0.0] * 63
+              f = (h[0]["v"] if len(h) > 0 else null) + (h[1]["v"] if len(h) > 1 else null)
+              if len(h) > 1:
+                  s = (h[0]["size"] + h[1]["size"]) / 2
+                  f += [(h[1]["w"].x - h[0]["w"].x) / s, (h[1]["w"].y - h[0]["w"].y) / s, 1]
+              else:
+                  f += [0, 0, 0]
+              f.append(len(h) * 5)
+              return [round(x, 4) for x in f]
+
+          def aus_video_lernen(pfad, label):
+              opts = vision.HandLandmarkerOptions(
+                  base_options=BaseOptions(model_asset_path="hand_landmarker.task"),
+                  running_mode=vision.RunningMode.VIDEO, num_hands=2,
+                  min_hand_detection_confidence=0.6, min_tracking_confidence=0.5)
+              cap = cv2.VideoCapture(pfad)
+              fps = cap.get(cv2.CAP_PROP_FPS) or 25
+              n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
+              schritt = max(1, round(fps * 0.08))
+              von, bis = int(n * 0.12), int(n * 0.9) if n else 10**9
+              beispiele = []
+              with vision.HandLandmarker.create_from_options(opts) as erkenner:
+                  i = 0
+                  while True:
+                      ok, bild = cap.read()
+                      if not ok or i > bis:
+                          break
+                      if i >= von and (i - von) % schritt == 0:
+                          rgb = cv2.cvtColor(bild, cv2.COLOR_BGR2RGB)
+                          res = erkenner.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), int(i * 1000 / fps))
+                          if res.hand_landmarks:
+                              beispiele.append({"label": label, "features": merkmale(res.hand_landmarks), "src": "video"})
+                      i += 1
+              cap.release()
+              return beispiele
+
+          # Bestehende Daten behalten (z. B. BSL), nur DGS-Videodaten erneuern
+          daten = {"DGS": [], "BSL": [], "credits": []}
+          if os.path.exists("gebaerden-daten.json"):
+              with open("gebaerden-daten.json", encoding="utf-8") as f:
+                  daten.update(json.load(f))
+          daten["DGS"] = [s for s in daten["DGS"] if s.get("src") != "video"]
+          daten["credits"] = [c for c in daten.get("credits", []) if c.get("lang", "DGS") != "DGS"]
+
+          for label, wort in WOERTER.items():
+              try:
+                  eintrag = eintrag_finden(wort)
+                  if not eintrag:
+                      print(f"✗ {label}: kein Eintrag gefunden"); continue
+                  n = 0
+                  for v in videos_finden(eintrag):
+                      with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
+                          tmp.write(WEB.get(v["video"], timeout=60).content)
+                      b = aus_video_lernen(tmp.name, label)
+                      os.unlink(tmp.name)
+                      if b:
+                          daten["DGS"] += b; n += len(b)
+                          daten["credits"].append({"label": label, "lang": "DGS", "href": v["href"],
+                                                   "copyright": "SignDict.org", "license": v["license"]})
+                  print(f"{'✓' if n else '✗'} {label}: {n} Handhaltungen aus {eintrag}")
+              except Exception as e:
+                  print(f"✗ {label}: Fehler {e}")
+
+          with open("gebaerden-daten.json", "w", encoding="utf-8") as f:
+              json.dump(daten, f, ensure_ascii=False, separators=(",", ":"))
+          print("Fertig:", len(daten["DGS"]), "DGS-Beispiele gespeichert")
+          PYEOF
+          python lernen.py
+
+      - name: Ergebnis ins Repo speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gebaerden-daten.json
+          git commit -m "Trainingsdaten aus SignDict-Videos aktualisiert" || echo "Keine Änderungen"
+          git push
