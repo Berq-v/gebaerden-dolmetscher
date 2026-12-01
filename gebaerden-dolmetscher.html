@@ -22,6 +22,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .icon{width:42px;padding:0;display:grid;place-items:center;font-size:18px}
 input{width:100%;padding:10px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:16px}
 .hidden{display:none!important}
+body:not(.admin) .admin-only{display:none!important}
 .muted{color:var(--muted)}
 .small{font-size:13px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -175,7 +176,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
       <p>Die Kamera erkennt deine Gebärden live und übersetzt zwischen Deutscher (DGS) und Britischer Gebärdensprache (BSL). Alles läuft direkt auf deinem Gerät.</p>
       <div class="cta">
         <button class="btn-big btn-acc" data-go="tr"><svg class="i"><use href="#i-cam"/></svg>Übersetzen starten</button>
-        <button class="btn-big btn-sec" data-go="train"><svg class="i"><use href="#i-rec"/></svg>Gebärden trainieren</button>
+        <button class="btn-big btn-sec" data-act="dict"><svg class="i"><use href="#i-book"/></svg>Wörterbuch ansehen</button>
       </div>
       <div class="pair">
         <div class="lang"><b class="from">DGS</b><span class="fromLong">Deutsch</span></div>
@@ -189,18 +190,18 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
     <h2>Menü</h2>
     <div class="tiles">
       <button class="tile" data-go="tr"><div class="ti c-g"><svg class="i"><use href="#i-cam"/></svg></div><div><b>Übersetzen</b><span>Gebärden vor der Kamera zeigen – Text und Sprachausgabe.</span></div></button>
-      <button class="tile" data-go="train"><div class="ti c-r"><svg class="i"><use href="#i-rec"/></svg></div><div><b>Trainieren</b><span>Eigene Gebärden in 3 Sekunden aufnehmen.</span></div></button>
-      <button class="tile" data-act="dict"><div class="ti c-b"><svg class="i"><use href="#i-book"/></svg></div><div><b>Wörterbuch</b><span>Alle Wörter mit Deutsch & Englisch – und was schon trainiert ist.</span></div></button>
-      <button class="tile" data-act="abc"><div class="ti c-y"><svg class="i"><use href="#i-abc"/></svg></div><div><b>Fingeralphabet</b><span>Buchstaben A–Z trainieren und Namen buchstabieren.</span></div></button>
+      <button class="tile admin-only" data-go="train"><div class="ti c-r"><svg class="i"><use href="#i-rec"/></svg></div><div><b>Trainieren</b><span>Eigene Gebärden in 3 Sekunden aufnehmen.</span></div></button>
+      <button class="tile" data-act="dict"><div class="ti c-b"><svg class="i"><use href="#i-book"/></svg></div><div><b>Wörterbuch</b><span>Alle Wörter, die der Dolmetscher kennt – mit Deutsch & Englisch.</span></div></button>
+      <button class="tile admin-only" data-act="abc"><div class="ti c-y"><svg class="i"><use href="#i-abc"/></svg></div><div><b>Fingeralphabet</b><span>Buchstaben A–Z trainieren und Namen buchstabieren.</span></div></button>
       <button class="tile" data-act="tut"><div class="ti c-p"><svg class="i"><use href="#i-help"/></svg></div><div><b>Tutorial</b><span>In 4 Schritten erklärt, wie alles funktioniert.</span></div></button>
-      <button class="tile" data-go="more"><div class="ti c-s"><svg class="i"><use href="#i-save"/></svg></div><div><b>Daten</b><span>Training exportieren, importieren oder zurücksetzen.</span></div></button>
+      <button class="tile admin-only" data-go="more"><div class="ti c-s"><svg class="i"><use href="#i-save"/></svg></div><div><b>Daten</b><span>Training exportieren, importieren oder zurücksetzen.</span></div></button>
     </div>
   </section>
 
   <section class="sec">
     <h2>So funktioniert's</h2>
     <div class="steps">
-      <div class="stepc"><div class="n">1</div><b>Gelernt</b><p>Rund 100 DGS-Wörter sind schon aus Videos gelernt. Eigene kommen per Kamera oder Video dazu.</p></div>
+      <div class="stepc"><div class="n">1</div><b>Starten</b><p>Kamera starten – rund 100 DGS-Wörter sind schon gelernt, du musst nichts trainieren.</p></div>
       <div class="stepc"><div class="n">2</div><b>Gebärden</b><p>Die Kamera verfolgt beide Hände und ihre Bewegung – 21 Punkte pro Hand.</p></div>
       <div class="stepc"><div class="n">3</div><b>Verstehen</b><p>Der Satz wird übersetzt und auf Wunsch vorgelesen.</p></div>
     </div>
@@ -232,16 +233,17 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
     </div>
 
     <div class="side">
-      <nav class="tabs">
+      <nav class="tabs admin-only">
         <button data-tab="tr" class="on">Übersetzen</button>
         <button data-tab="train">Trainieren</button>
         <button data-tab="more">Daten</button>
       </nav>
 
       <div class="card" data-panel="tr">
-        <div><div class="label">Erkannte Gebärden (<span class="from">DGS</span>)</div><div class="box" id="sentence" data-empty="Zeig eine trainierte Gebärde …"></div></div>
+        <div><div class="label">Erkannte Gebärden (<span class="from">DGS</span>)</div><div class="box" id="sentence" data-empty="Zeig eine Gebärde …"></div></div>
         <div><div class="label">Übersetzung (<span class="toLong">Englisch</span>)</div><div class="box out" id="translation" data-empty="—"></div></div>
         <div class="row"><button id="undoBtn">↶ Zurück</button><button id="clearBtn">Leeren</button><button id="speakBtn">🔊 Vorlesen</button></div>
+        <button class="btn-ghost" data-act="dict" style="width:100%">📖 Wörterbuch ansehen</button>
         <div class="small muted" id="trHint"></div>
       </div>
 
@@ -265,7 +267,6 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
           <div class="row"><button id="exportBtn">Exportieren</button><button id="importBtn">Importieren</button></div>
           <input type="file" id="importFile" accept=".json" hidden></div>
         <div><div class="label">Zurücksetzen</div><button class="btn-ghost" id="wipeBtn" style="width:100%">Eigene Daten dieser Sprache löschen</button></div>
-        <div><div class="label">Video-Quellen & Lizenzen</div><div class="src" id="credits"></div></div>
         <div class="small muted">Die Daten bleiben nur in diesem Browser. Exportiere sie, um sie auf einem anderen Gerät zu nutzen.</div>
       </div>
     </div>
@@ -283,8 +284,9 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
 <!-- ================= WÖRTERBUCH ================= -->
 <div class="overlay hidden" id="dictO"><div class="sheet">
   <div class="row" style="align-items:center"><h2 style="margin:0">Wörterbuch</h2><button class="icon btn-ghost" style="flex:none" id="dictClose" aria-label="Schließen">✕</button></div>
-  <p style="margin-top:6px">Trainiert für <b class="from">DGS</b>. Antippen zum Trainieren.</p>
+  <p style="margin-top:6px" id="dictInfo"></p>
   <table class="dict"><tbody id="dictBody"></tbody></table>
+  <div class="label" style="margin-top:16px">Video-Quellen & Lizenzen</div><div class="src" id="credits"></div>
 </div></div>
 
 <div id="toast"></div>
@@ -330,6 +332,8 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
+const ADMIN = location.hash === "#admin";
+if (ADMIN) document.body.classList.add("admin");
 const KEY = "gebaerden-data-v2"; // v2 = mit Bewegung; alte Daten ohne Bewegung passen nicht mehr
 let data = store.get(KEY, { DGS: [], BSL: [] });
 let lang = store.get("gebaerden-lang", "DGS");
@@ -339,7 +343,7 @@ const save = () => { if (!store.set(KEY, data)) toast("Speicher voll – bitte D
 
 // Standard-Daten aus dem Repo (gelten für alle Besucher)
 let base = { DGS: [], BSL: [], credits: [] };
-const all = () => [...(base[lang] || []), ...data[lang]];
+const all = () => ADMIN ? [...(base[lang] || []), ...data[lang]] : (base[lang] || []);
 const counts = () => { const c = {}; for (const s of all()) c[s.label] = (c[s.label] || 0) + 1; return c; };
 fetch("gebaerden-daten.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => {
   if (!j || j.version !== 2) return;
@@ -384,7 +388,8 @@ $$("[data-act]").forEach(b => b.onclick = () => {
 const STEPS = [
   { i:"i-swap", c:"c-g", t:"Richtung wählen", x:"Wähle, welche Gebärdensprache du machst: DGS → BSL oder umgekehrt. Mit dem Pfeil-Button tauschst du die Richtung." },
   { i:"i-cam", c:"c-b", t:"Ganz normal gebärden", x:"Führe die Gebärde mit ihrer Bewegung einmal komplett aus. Kurz nach dem Ende erscheint das Wort im Satz und wird übersetzt." },
-  { i:"i-rec", c:"c-r", t:"Eigene Gebärden", x:"Fehlt ein Wort? Im Tab „Trainieren“ ein Wort wählen, auf Aufnehmen tippen und die Gebärde 2–3 Mal komplett vormachen." },
+  ...(ADMIN ? [{ i:"i-rec", c:"c-r", t:"Eigene Gebärden", x:"Im Tab „Trainieren“ ein Wort wählen, auf Aufnehmen tippen und die Gebärde komplett vormachen." }] : []),
+  { i:"i-book", c:"c-r", t:"Wörterbuch", x:"Im Wörterbuch siehst du alle Wörter, die der Dolmetscher kennt – mit deutscher und englischer Bedeutung." },
   { i:"i-help", c:"c-y", t:"Tipps", x:"Gutes Licht, Oberkörper und beide Hände im Bild. Für dasselbe Wort zweimal hintereinander die Hände kurz runternehmen." }
 ];
 let step = 0;
@@ -404,14 +409,16 @@ $("tut").onclick = e => { if (e.target.id === "tut") closeTut(); };
 
 // ---------- Wörterbuch-Overlay ----------
 function openDict() {
-  const c = counts();
-  $("dictBody").innerHTML = Object.entries(DICT).sort().map(([k, v]) =>
-    `<tr data-w="${k}" style="cursor:pointer"><td><b>${k}</b></td><td>${v.de} · ${v.en}</td><td class="${c[k] ? "ok" : ""}">${c[k] ? "✓ gelernt" : "offen"}</td></tr>`).join("");
+  const c = counts(), list = Object.entries(DICT).sort().filter(([k]) => ADMIN || c[k]);
+  $("dictInfo").textContent = list.length ? `${ADMIN ? Object.keys(c).length + " von " + list.length : list.length} Wörter in ${lang}, die der Dolmetscher erkennt.` : `Für ${lang} gibt es noch keine Wörter.`;
+  $("dictBody").innerHTML = list.map(([k, v]) =>
+    `<tr data-w="${k}" ${ADMIN ? 'style="cursor:pointer"' : ""}><td><b>${k}</b></td><td>${v.de} · ${v.en}</td><td class="${c[k] ? "ok" : ""}">${c[k] ? "✓" : "offen"}</td></tr>`).join("");
   $("dictO").classList.remove("hidden");
 }
 $("dictClose").onclick = () => $("dictO").classList.add("hidden");
 $("dictO").onclick = e => { if (e.target.id === "dictO") $("dictO").classList.add("hidden"); };
 $("dictBody").onclick = e => {
+  if (!ADMIN) return;
   const row = e.target.closest("tr"); if (!row) return;
   $("dictO").classList.add("hidden"); $("labelInput").value = row.dataset.w; setSuggest("words");
   if ($("app").classList.contains("hidden")) openApp("train"); else showTab("train");
@@ -523,7 +530,7 @@ function renderSentence() {
   for (const l of sentence) { if (l.length === 1) b += l; else { if (b) { words.push(b); b = ""; } words.push(tr(l, to)); } }
   if (b) words.push(b);
   $("translation").textContent = words.join(" ");
-  $("trHint").textContent = !templates.length ? `Noch keine ${lang}-Gebärden gelernt → Tab „Trainieren“.` : `${Object.keys(counts()).length} Wörter bekannt`;
+  $("trHint").textContent = !templates.length ? (lang === "BSL" ? "Für BSL gibt es noch keine Wörter – kommt bald. Stell oben auf DGS um." : "Wörter werden geladen …") : `${Object.keys(counts()).length} Wörter bekannt – führe eine Gebärde komplett aus.`;
 }
 $("undoBtn").onclick = () => { sentence.pop(); lastAdded = null; renderSentence(); };
 $("clearBtn").onclick = () => { sentence = []; lastAdded = null; renderSentence(); };
