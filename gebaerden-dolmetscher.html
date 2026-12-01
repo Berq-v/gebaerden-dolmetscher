@@ -2,307 +2,560 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Gebärden-Dolmetscher – Prototyp (DGS ↔ BSL)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7fb">
+<title>Gebärden · Dein Dolmetscher</title>
 <style>
-  :root { --bg:#111418; --panel:#1b2027; --text:#e8ecf1; --muted:#8a95a3; --accent:#3fb6ff; --ok:#4ade80; --warn:#fbbf24; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:14px 20px; border-bottom:1px solid #2a313b; display:flex; gap:16px; align-items:center; }
-  header h1 { font-size:18px; margin:0; }
-  header span { color:var(--muted); font-size:13px; }
-  main { display:grid; grid-template-columns: minmax(0,1fr) 360px; gap:16px; padding:16px; }
-  .stage { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio:4/3; }
-  video, canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
-  #status { position:absolute; left:10px; top:10px; background:rgba(0,0,0,.6); padding:6px 10px; border-radius:6px; font-size:13px; }
-  #prediction { position:absolute; left:0; right:0; bottom:0; padding:14px; background:linear-gradient(transparent,rgba(0,0,0,.85)); font-size:34px; font-weight:700; text-align:center; min-height:70px; }
-  #prediction small { display:block; font-size:13px; font-weight:400; color:var(--muted); }
-  .panel { background:var(--panel); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:14px; }
-  .panel h2 { font-size:14px; margin:0 0 6px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
-  select, input, button { font:inherit; padding:8px 10px; border-radius:6px; border:1px solid #2f3742; background:#12161b; color:var(--text); }
-  button { cursor:pointer; background:#243041; }
-  button:hover { background:#2d3c52; }
-  button.primary { background:var(--accent); color:#00131f; border:none; font-weight:600; }
-  button.rec { background:#dc2626; color:#fff; border:none; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; }
-  .row > * { flex:1; }
-  #labels { max-height:220px; overflow:auto; font-size:14px; }
-  #labels div { display:flex; justify-content:space-between; padding:4px 6px; border-bottom:1px solid #262d36; }
-  #labels button { padding:1px 8px; font-size:12px; flex:0; }
-  #sentence { min-height:44px; padding:8px; background:#12161b; border-radius:6px; font-size:18px; }
-  #translation { min-height:44px; padding:8px; background:#12161b; border-radius:6px; font-size:18px; color:var(--ok); }
-  .hint { font-size:12px; color:var(--muted); line-height:1.4; }
-  #countdown { position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-size:120px; font-weight:800; color:#fff; text-shadow:0 0 20px #000; }
+:root{--bg:#f6f7fb;--bg2:#ffffff;--card:#ffffff;--card2:#eef0f6;--line:#e2e5ee;--ink:#1b1e2b;--muted:#6b7185;--acc:#5b5bf7;--accS:#3b3bc2;--red:#ef5a5a;--blue:#1f8be0;--r:12px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:var(--card2);border-radius:10px;padding:10px 14px;min-height:42px;transition:filter .15s,transform .1s}
+button:hover{filter:brightness(.96)}.btn-acc:hover,.btn-red:hover{filter:brightness(1.08)}
+button:active{transform:translateY(2px)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn-big{font-size:17px;font-weight:800;padding:14px 18px;min-height:54px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-acc{background:var(--acc);color:#fff;font-weight:800;box-shadow:0 4px 0 var(--accS)}
+.btn-sec{background:#fff;border:1px solid var(--line);box-shadow:0 4px 0 #dfe2eb;font-weight:700}
+.btn-red{background:var(--red);color:#fff;font-weight:800;box-shadow:0 4px 0 #c03a3a}
+.btn-ghost{background:transparent;border:1px solid var(--line)}
+.icon{width:42px;padding:0;display:grid;place-items:center;font-size:18px}
+input{width:100%;padding:10px 12px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:16px}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- Header ---------- */
+.brand{display:flex;align-items:center;gap:10px}
+.brand .mark{width:40px;height:40px;border-radius:10px;background:var(--acc);display:grid;place-items:center;box-shadow:0 3px 0 var(--accS);color:#fff}
+.brand b{display:block;font-size:18px;font-weight:800;line-height:1.1}
+.brand span{font-size:12px;color:var(--muted)}
+.hhead{max-width:1100px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;justify-content:space-between}
+
+/* ---------- Hero ---------- */
+.hero{max-width:1100px;margin:0 auto;padding:8px 16px 32px;display:grid;gap:24px;align-items:center}
+@media(min-width:820px){.hero{grid-template-columns:1fr 1fr;gap:48px;padding:32px 16px 56px}}
+.art{position:relative;background:linear-gradient(135deg,#eceeff 0%,#f7ecff 100%);border:1px solid var(--line);border-radius:20px;aspect-ratio:1/1;max-width:420px;width:100%;margin:0 auto;overflow:hidden}
+@media(max-width:819px){.art{max-width:260px}}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+.art .scan{animation:scan 3.2s ease-in-out infinite}
+@keyframes scan{0%,100%{transform:translateY(40px)}50%{transform:translateY(250px)}}
+.art .dot{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
+.bubble{position:absolute;right:6%;top:8%;background:#1b1e2b;color:#fff;border-radius:12px 12px 12px 3px;padding:6px 11px;font-size:13px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap}
+.bubble small{display:block;font-weight:600;color:#b9b9ff;font-size:11px}
+.htext h1{font-size:clamp(30px,6vw,48px);line-height:1.05;margin:0 0 12px;font-weight:800;letter-spacing:-.01em}
+.htext p{margin:0 0 22px;color:var(--muted);font-size:16px;max-width:440px}
+.cta{display:grid;gap:12px;max-width:400px}
+.pair{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:6px;margin-top:16px;max-width:400px}
+.pair .lang{flex:1;text-align:center;padding:4px}
+.pair .lang b{display:block;font-size:16px;font-weight:800}
+.pair .lang span{font-size:12px;color:var(--muted)}
+.pair button{width:40px;min-height:40px;padding:0}
+
+/* ---------- Menü-Kacheln ---------- */
+.sec{max-width:1100px;margin:0 auto;padding:0 16px 32px}
+.sec h2{font-size:20px;margin:0 0 14px;font-weight:800}
+.tiles{display:grid;gap:12px}
+@media(min-width:620px){.tiles{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:960px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{display:flex;gap:14px;align-items:center;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 4px 0 #e3e6ef;min-height:84px}
+.tile .ti{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;flex:none}
+.tile .ti svg.i{width:26px;height:26px}
+.tile b{display:block;font-size:16px;font-weight:800}
+.tile span{display:block;font-size:13px;color:var(--muted);line-height:1.35}
+.c-g{background:#e7e7ff;color:#5b5bf7}.c-r{background:#ffe5e5;color:#e04848}.c-b{background:#dff1ff;color:#1f8be0}.c-y{background:#fff1d6;color:#d48a00}.c-p{background:#f3e6ff;color:#9b4de0}.c-s{background:#eceef3;color:#4b5165}
+.steps{display:grid;gap:12px}
+@media(min-width:760px){.steps{grid-template-columns:repeat(3,1fr)}}
+.stepc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.stepc .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;font-weight:800;display:grid;place-items:center;margin-bottom:10px}
+.stepc b{display:block;margin-bottom:4px}
+.stepc p{margin:0;font-size:13px;color:var(--muted)}
+footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32px}
+
+/* ---------- App ---------- */
+.top{position:sticky;top:0;z-index:5;background:rgba(246,247,251,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px}
+.top .pair{margin:0 auto;padding:3px;max-width:230px;flex:1}
+.top .pair .lang{padding:2px}
+.top .pair .lang b{font-size:14px}
+.top .pair .lang span{display:none}
+.top .pair button{width:34px;min-height:34px}
+.layout{max-width:1180px;margin:0 auto;padding:12px;display:grid;gap:12px}
+@media(min-width:900px){.layout{grid-template-columns:minmax(0,1fr) 380px;padding:20px;gap:20px;align-items:start}.side{position:sticky;top:76px}}
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-height:46dvh;width:100%;margin:0 auto}
+@media(min-width:900px){.stage{max-height:none}}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage.mirror video,.stage.mirror canvas{transform:scaleX(-1)}
+.pill{position:absolute;background:rgba(0,0,0,.62);backdrop-filter:blur(6px);border-radius:999px;padding:5px 11px;font-size:12px}
+#camStatus{left:10px;top:10px}
+#flipBtn{position:absolute;right:10px;top:10px;min-height:34px;width:34px;padding:0;border-radius:999px;background:rgba(0,0,0,.62)}
+#pred{left:50%;bottom:12px;transform:translateX(-50%);font-size:16px;font-weight:800;padding:7px 16px;white-space:nowrap}
+#pred small{font-weight:500;color:#c7c7ff;margin-left:6px}
+#countdown{position:absolute;inset:0;display:none;place-items:center;font-size:84px;font-weight:800;text-shadow:0 2px 20px #000;background:rgba(0,0,0,.25)}
+#loader{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:14px;color:var(--muted);padding:20px}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;margin:0 auto 10px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.side{display:grid;gap:12px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{background:transparent;min-height:38px;font-size:14px;color:var(--muted);font-weight:600}
+.tabs button.on{background:var(--acc);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}
+.label{font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;font-size:17px;word-break:break-word}
+.box.out{color:var(--accS);font-weight:700}
+.box:empty::before{content:attr(data-empty);color:#a3a8b8;font-size:14px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:32px;padding:4px 11px;font-size:13px;border-radius:999px;background:var(--card2)}
+.chip.done{background:#e7e7ff;color:var(--accS);font-weight:600}
+.list{display:grid;gap:6px;max-height:240px;overflow:auto}
+.item{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px}
+.item b{flex:1;font-size:14px}
+.item span{font-size:12px;color:var(--muted)}
+.item button{min-height:32px;width:32px;padding:0;background:transparent;color:var(--muted)}
+.empty{text-align:center;padding:14px;font-size:13px;color:var(--muted)}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(20,22,35,.45);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+@media(min-width:600px){.overlay{align-items:center}}
+.sheet{width:100%;max-width:440px;max-height:88dvh;overflow:auto;background:var(--card);border-radius:18px;padding:20px}
+.sheet h2{font-size:19px;margin:0 0 6px;font-weight:800}
+.sheet p{margin:0;color:var(--muted);font-size:14px}
+.step-ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;margin-bottom:12px}
+.dots{display:flex;gap:6px;margin:18px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--acc);width:20px;border-radius:4px}
+.dict{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+.dict td{padding:8px 4px;border-bottom:1px solid var(--line)}
+.dict td:last-child{text-align:right;color:var(--muted);font-size:12px;white-space:nowrap}
+.dict .ok{color:var(--acc);font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;z-index:30;background:#1b1e2b;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;transition:.25s;pointer-events:none;max-width:90vw;box-shadow:0 6px 20px rgba(20,22,35,.25)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>🤟 Gebärden-Dolmetscher</h1>
-  <span>Prototyp · Handerkennung + eigenes Training · DGS ↔ BSL</span>
-</header>
 
-<main>
-  <div>
-    <div class="stage">
-      <video id="video" playsinline muted></video>
-      <canvas id="canvas"></canvas>
-      <div id="status">Lade Handerkennung …</div>
-      <div id="countdown"></div>
-      <div id="prediction">–<small>Noch nichts trainiert</small></div>
+<!-- Icons -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M8 7h8M8 11h6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13"/></symbol>
+  <symbol id="i-abc" viewBox="0 0 24 24"><path d="M4 18l4-12 4 12M5.5 14h5M15 6h3.5a2.5 2.5 0 0 1 0 5H15zm0 5h4a3 3 0 0 1 0 6h-4z"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4-4.6 4.4A9 9 0 0 1 3.5 15"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+</svg>
+
+<!-- ================= STARTSEITE ================= -->
+<section id="home">
+  <header class="hhead">
+    <div class="brand"><div class="mark"><svg class="i"><use href="#i-hand"/></svg></div><div><b>Gebärden</b><span>Dein Dolmetscher.</span></div></div>
+    <button class="icon btn-ghost" data-act="tut" aria-label="Hilfe"><svg class="i"><use href="#i-help"/></svg></button>
+  </header>
+
+  <div class="hero">
+    <div class="art" id="art">
+      <div class="bubble">HALLO<small>→ Hello</small></div>
+    </div>
+    <div class="htext">
+      <h1>Deine Hände sprechen.</h1>
+      <p>Die Kamera erkennt deine Gebärden live und übersetzt zwischen Deutscher (DGS) und Britischer Gebärdensprache (BSL). Alles läuft direkt auf deinem Gerät.</p>
+      <div class="cta">
+        <button class="btn-big btn-acc" data-go="tr"><svg class="i"><use href="#i-cam"/></svg>Übersetzen starten</button>
+        <button class="btn-big btn-sec" data-go="train"><svg class="i"><use href="#i-rec"/></svg>Gebärden trainieren</button>
+      </div>
+      <div class="pair">
+        <div class="lang"><b class="from">DGS</b><span class="fromLong">Deutsch</span></div>
+        <button class="swap" aria-label="Richtung tauschen"><svg class="i"><use href="#i-swap"/></svg></button>
+        <div class="lang"><b class="to">BSL</b><span class="toLong">Englisch</span></div>
+      </div>
     </div>
   </div>
 
-  <div class="panel">
-    <section>
-      <h2>1 · Sprache</h2>
-      <div class="row">
-        <select id="lang">
-          <option value="DGS">Ich gebärde DGS → Ausgabe BSL/Englisch</option>
-          <option value="BSL">Ich gebärde BSL → Ausgabe DGS/Deutsch</option>
-        </select>
-      </div>
-    </section>
+  <section class="sec">
+    <h2>Menü</h2>
+    <div class="tiles">
+      <button class="tile" data-go="tr"><div class="ti c-g"><svg class="i"><use href="#i-cam"/></svg></div><div><b>Übersetzen</b><span>Gebärden vor der Kamera zeigen – Text und Sprachausgabe.</span></div></button>
+      <button class="tile" data-go="train"><div class="ti c-r"><svg class="i"><use href="#i-rec"/></svg></div><div><b>Trainieren</b><span>Eigene Gebärden in 3 Sekunden aufnehmen.</span></div></button>
+      <button class="tile" data-act="dict"><div class="ti c-b"><svg class="i"><use href="#i-book"/></svg></div><div><b>Wörterbuch</b><span>Alle Wörter mit Deutsch & Englisch – und was schon trainiert ist.</span></div></button>
+      <button class="tile" data-act="abc"><div class="ti c-y"><svg class="i"><use href="#i-abc"/></svg></div><div><b>Fingeralphabet</b><span>Buchstaben A–Z trainieren und Namen buchstabieren.</span></div></button>
+      <button class="tile" data-act="tut"><div class="ti c-p"><svg class="i"><use href="#i-help"/></svg></div><div><b>Tutorial</b><span>In 4 Schritten erklärt, wie alles funktioniert.</span></div></button>
+      <button class="tile" data-go="more"><div class="ti c-s"><svg class="i"><use href="#i-save"/></svg></div><div><b>Daten</b><span>Training exportieren, importieren oder zurücksetzen.</span></div></button>
+    </div>
+  </section>
 
-    <section>
-      <h2>2 · Gebärde trainieren</h2>
-      <div class="row">
-        <input id="labelInput" placeholder="Wort oder Buchstabe, z. B. HALLO oder A">
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button id="recBtn" class="rec">● Aufnehmen (3 s)</button>
-      </div>
-      <p class="hint">Gebärde während der Aufnahme leicht variieren (Winkel, Abstand). Pro Gebärde 3–5 Aufnahmen machen. Gespeichert wird getrennt pro Sprache.</p>
-      <div id="labels"></div>
-    </section>
+  <section class="sec">
+    <h2>So funktioniert's</h2>
+    <div class="steps">
+      <div class="stepc"><div class="n">1</div><b>Trainieren</b><p>Wort wählen und die Gebärde 3–5 Mal kurz vor der Kamera zeigen.</p></div>
+      <div class="stepc"><div class="n">2</div><b>Gebärden</b><p>Die Kamera erkennt beide Hände mit 21 Punkten pro Hand.</p></div>
+      <div class="stepc"><div class="n">3</div><b>Verstehen</b><p>Der Satz wird übersetzt und auf Wunsch vorgelesen.</p></div>
+    </div>
+  </section>
+  <footer>Prototyp · Kamera-Bilder verlassen nie dein Gerät</footer>
+</section>
 
-    <section>
-      <h2>3 · Erkannt</h2>
-      <div id="sentence"></div>
-      <h2 style="margin-top:10px">Übersetzung</h2>
-      <div id="translation"></div>
-      <div class="row" style="margin-top:8px">
-        <button id="clearBtn">Satz löschen</button>
-        <button id="speakBtn">🔊 Vorlesen</button>
-      </div>
-    </section>
+<!-- ================= APP ================= -->
+<section id="app" class="hidden">
+  <header class="top"><div class="top-in">
+    <button class="icon btn-ghost" id="homeBtn" aria-label="Startseite"><svg class="i"><use href="#i-back"/></svg></button>
+    <div class="pair">
+      <div class="lang"><b class="from">DGS</b></div>
+      <button class="swap" aria-label="Richtung tauschen"><svg class="i"><use href="#i-swap"/></svg></button>
+      <div class="lang"><b class="to">BSL</b></div>
+    </div>
+    <button class="icon btn-ghost" data-act="tut" aria-label="Hilfe"><svg class="i"><use href="#i-help"/></svg></button>
+  </div></header>
 
-    <section>
-      <h2>Daten</h2>
-      <div class="row">
-        <button id="exportBtn">Export JSON</button>
-        <button id="importBtn">Import JSON</button>
-        <input type="file" id="importFile" accept=".json" hidden>
+  <div class="layout">
+    <div class="stage mirror" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="canvas"></canvas>
+      <div id="loader"><div><div class="spin"></div><span id="loaderText">Lade Handerkennung …</span></div></div>
+      <div class="pill" id="camStatus">–</div>
+      <button id="flipBtn" aria-label="Kamera wechseln"><svg class="i" style="width:18px;height:18px"><use href="#i-flip"/></svg></button>
+      <div class="pill hidden" id="pred"></div>
+      <div id="countdown"></div>
+    </div>
+
+    <div class="side">
+      <nav class="tabs">
+        <button data-tab="tr" class="on">Übersetzen</button>
+        <button data-tab="train">Trainieren</button>
+        <button data-tab="more">Daten</button>
+      </nav>
+
+      <div class="card" data-panel="tr">
+        <div><div class="label">Erkannte Gebärden (<span class="from">DGS</span>)</div><div class="box" id="sentence" data-empty="Zeig eine trainierte Gebärde …"></div></div>
+        <div><div class="label">Übersetzung (<span class="toLong">Englisch</span>)</div><div class="box out" id="translation" data-empty="—"></div></div>
+        <div class="row"><button id="undoBtn">↶ Zurück</button><button id="clearBtn">Leeren</button><button id="speakBtn">🔊 Vorlesen</button></div>
+        <div class="small muted" id="trHint"></div>
       </div>
-    </section>
+
+      <div class="card hidden" data-panel="train">
+        <div><div class="label">Wort oder Buchstabe</div><input id="labelInput" placeholder="z. B. HALLO oder A" autocomplete="off" autocapitalize="characters"></div>
+        <div class="row" style="gap:6px"><button class="chip on-set" data-set="words">Wörter</button><button class="chip" data-set="abc">A–Z</button></div>
+        <div class="chips" id="suggest"></div>
+        <button class="btn-big btn-red" id="recBtn">● Aufnehmen · 3 Sek.</button>
+        <div class="small muted">Tipp: 3–5 Aufnahmen pro Gebärde, dabei Winkel und Abstand leicht ändern. Grün = schon trainiert.</div>
+        <div><div class="label">Trainiert für <span class="from">DGS</span> (<span id="trainCount">0</span>)</div><div class="list" id="labels"></div></div>
+      </div>
+
+      <div class="card hidden" data-panel="more">
+        <div><div class="label">Trainingsdaten sichern</div>
+          <div class="row"><button id="exportBtn">Exportieren</button><button id="importBtn">Importieren</button></div>
+          <input type="file" id="importFile" accept=".json" hidden></div>
+        <div><div class="label">Zurücksetzen</div><button class="btn-ghost" id="wipeBtn" style="width:100%">Alle Daten dieser Sprache löschen</button></div>
+        <div class="small muted">Die Daten bleiben nur in diesem Browser. Exportiere sie, um sie auf einem anderen Gerät zu nutzen.</div>
+      </div>
+    </div>
   </div>
-</main>
+</section>
+
+<!-- ================= TUTORIAL ================= -->
+<div class="overlay hidden" id="tut"><div class="sheet">
+  <div class="step-ico" id="tIco"></div>
+  <h2 id="tTitle"></h2><p id="tText"></p>
+  <div class="dots" id="tDots"></div>
+  <div class="row"><button class="btn-ghost" id="tSkip">Überspringen</button><button class="btn-acc" id="tNext">Weiter</button></div>
+</div></div>
+
+<!-- ================= WÖRTERBUCH ================= -->
+<div class="overlay hidden" id="dictO"><div class="sheet">
+  <div class="row" style="align-items:center"><h2 style="margin:0">Wörterbuch</h2><button class="icon btn-ghost" style="flex:none" id="dictClose" aria-label="Schließen">✕</button></div>
+  <p style="margin-top:6px">Trainiert für <b class="from">DGS</b>. Antippen zum Trainieren.</p>
+  <table class="dict"><tbody id="dictBody"></tbody></table>
+</div></div>
+
+<div id="toast"></div>
 
 <script type="module">
-import { FilesetResolver, HandLandmarker, DrawingUtils }
-  from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+let HandLandmarker, DrawingUtils;
 
-// ---------- Mini-Wörterbuch (wird später erweitert) ----------
-// Schlüssel = Label, das du beim Training eingibst
-const DICT = {
-  "HALLO": { de:"Hallo", en:"Hello" },
-  "DANKE": { de:"Danke", en:"Thank you" },
-  "BITTE": { de:"Bitte", en:"Please" },
-  "JA":    { de:"Ja", en:"Yes" },
-  "NEIN":  { de:"Nein", en:"No" },
-  "ICH":   { de:"Ich", en:"I" },
-  "DU":    { de:"Du", en:"You" },
-  "NAME":  { de:"Name", en:"Name" },
-  "GUT":   { de:"Gut", en:"Good" },
-  "HILFE": { de:"Hilfe", en:"Help" },
-  "WASSER":{ de:"Wasser", en:"Water" },
-  "ESSEN": { de:"Essen", en:"Food" },
-  "FREUND":{ de:"Freund", en:"Friend" },
-  "TSCHÜSS":{ de:"Tschüss", en:"Goodbye" },
-};
-const translate = (label, toLang) => {
-  const e = DICT[label.toUpperCase()];
-  if (e) return toLang === "en" ? e.en : e.de;
-  return label.length === 1 ? label : `[${label}]`; // Buchstaben 1:1, Unbekanntes markiert
-};
-
-// ---------- DOM ----------
 const $ = id => document.getElementById(id);
-const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
-const statusEl = $("status"), predEl = $("prediction"), countdownEl = $("countdown");
-const sentenceEl = $("sentence"), translationEl = $("translation");
+const $$ = s => document.querySelectorAll(s);
 
-// ---------- Datenspeicher ----------
-// data[lang] = [{label, features:[...]}]
-let data = { DGS: [], BSL: [] };
-try { const s = localStorage.getItem("gebaerden-data"); if (s) data = JSON.parse(s); } catch {}
-const save = () => { try { localStorage.setItem("gebaerden-data", JSON.stringify(data)); } catch {} };
-const lang = () => $("lang").value;
+// ---------- Hero-Grafik: Hand mit Erkennungspunkten ----------
+{
+  const P = [[100,222],[70,200],[50,174],[38,148],[30,124],[78,132],[72,96],[68,72],[65,50],[100,126],[100,88],[100,62],[100,38],[121,131],[127,96],[131,73],[134,53],[139,142],[149,115],[155,97],[160,80]];
+  const C = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+  const t = p => [p[0] * 1.15 + 35, p[1] * 1.15 + 5];
+  const lines = C.map(([a, b]) => { const [x1, y1] = t(P[a]), [x2, y2] = t(P[b]); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }).join("");
+  const dots = P.map((p, i) => { const [x, y] = t(p); return `<circle class="dot" cx="${x}" cy="${y}" r="${i % 4 === 0 ? 5.5 : 4}" style="animation-delay:${i * .09}s"/>`; }).join("");
+  const corner = (x, y, dx, dy) => `<path d="M${x} ${y + dy * 22}V${y}H${x + dx * 22}"/>`;
+  $("art").insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 300 300">
+    <defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5b5bf7" stop-opacity="0"/><stop offset="1" stop-color="#5b5bf7" stop-opacity=".25"/></linearGradient></defs>
+    <g stroke="#5b5bf7" stroke-width="3" fill="none" stroke-linecap="round">${corner(30,30,1,1)}${corner(270,30,-1,1)}${corner(30,270,1,-1)}${corner(270,270,-1,-1)}</g>
+    <rect class="scan" x="34" y="0" width="232" height="16" fill="url(#sg)"/>
+    <g stroke="#8b8bff" stroke-width="3.5" stroke-linecap="round" opacity=".9">${lines}</g>
+    <g fill="#fff" stroke="#5b5bf7" stroke-width="2.5">${dots}</g>
+  </svg>`);
+}
 
-// ---------- Merkmale ----------
-// Zwei Hände (wichtig für BSL-Fingeralphabet). Hände nach Bildposition sortiert,
-// jede Hand relativ zum Handgelenk und auf Handgröße normiert, plus Abstand zwischen den Händen.
+// ---------- Wörterbuch ----------
+const DICT = {
+  HALLO:{de:"Hallo",en:"Hello"}, DANKE:{de:"Danke",en:"Thank you"}, BITTE:{de:"Bitte",en:"Please"},
+  JA:{de:"Ja",en:"Yes"}, NEIN:{de:"Nein",en:"No"}, ICH:{de:"Ich",en:"I"}, DU:{de:"Du",en:"You"},
+  NAME:{de:"Name",en:"Name"}, GUT:{de:"Gut",en:"Good"}, HILFE:{de:"Hilfe",en:"Help"},
+  WASSER:{de:"Wasser",en:"Water"}, ESSEN:{de:"Essen",en:"Food"}, FREUND:{de:"Freund",en:"Friend"},
+  TSCHÜSS:{de:"Tschüss",en:"Goodbye"}
+};
+const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+const LANGS = { DGS:{long:"Deutsch", out:"en"}, BSL:{long:"Englisch", out:"de"} };
+const tr = (l, to) => DICT[l] ? DICT[l][to] : (l.length === 1 ? l : `[${l}]`);
+
+// ---------- Zustand ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let data = store.get("gebaerden-data", { DGS: [], BSL: [] });
+let lang = store.get("gebaerden-lang", "DGS");
+const other = () => lang === "DGS" ? "BSL" : "DGS";
+const save = () => store.set("gebaerden-data", data);
+const counts = () => { const c = {}; for (const s of data[lang]) c[s.label] = (c[s.label] || 0) + 1; return c; };
+
+function renderLang() {
+  $$(".from").forEach(e => e.textContent = lang);
+  $$(".to").forEach(e => e.textContent = other());
+  $$(".fromLong").forEach(e => e.textContent = LANGS[lang].long);
+  $$(".toLong").forEach(e => e.textContent = LANGS[other()].long);
+  sentence = []; lastAdded = null; renderSentence(); renderLabels();
+}
+$$(".swap").forEach(b => b.onclick = () => { lang = other(); store.set("gebaerden-lang", lang); renderLang(); toast(`Richtung: ${lang} → ${other()}`); });
+
+let tt;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2200); }
+
+// ---------- Navigation ----------
+function showTab(tab) {
+  $$(".tabs button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
+  $$("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== tab));
+}
+function openApp(tab) {
+  $("home").classList.add("hidden"); $("app").classList.remove("hidden"); window.scrollTo(0, 0);
+  showTab(tab); startCamera();
+  if (!store.get("gebaerden-tut", false)) openTut();
+}
+$$("[data-go]").forEach(b => b.onclick = () => openApp(b.dataset.go));
+$$(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$("homeBtn").onclick = () => { stopCamera(); $("app").classList.add("hidden"); $("home").classList.remove("hidden"); window.scrollTo(0, 0); };
+$$("[data-act]").forEach(b => b.onclick = () => {
+  const a = b.dataset.act;
+  if (a === "tut") openTut();
+  if (a === "dict") openDict();
+  if (a === "abc") { setSuggest("abc"); openApp("train"); }
+});
+
+// ---------- Tutorial ----------
+const STEPS = [
+  { i:"i-swap", c:"c-g", t:"Richtung wählen", x:"Wähle, welche Gebärdensprache du machst: DGS → BSL oder umgekehrt. Mit dem Pfeil-Button tauschst du die Richtung." },
+  { i:"i-rec", c:"c-r", t:"Gebärden trainieren", x:"Im Tab „Trainieren“ ein Wort antippen und 3 Sekunden die Gebärde zeigen. Pro Wort 3–5 Aufnahmen machen." },
+  { i:"i-cam", c:"c-b", t:"Übersetzen", x:"Gebärde kurz still halten – sie landet im Satz und wird übersetzt. Hände kurz aus dem Bild = Pause, dann kann dasselbe Wort nochmal kommen." },
+  { i:"i-help", c:"c-y", t:"Tipps", x:"Gutes Licht, beide Hände komplett im Bild. Am Handy oben rechts zwischen Front- und Rückkamera wechseln. Daten regelmäßig exportieren." }
+];
+let step = 0;
+function openTut() { step = 0; renderTut(); $("tut").classList.remove("hidden"); }
+function closeTut() { $("tut").classList.add("hidden"); store.set("gebaerden-tut", true); }
+function renderTut() {
+  const s = STEPS[step];
+  $("tIco").className = "step-ico " + s.c;
+  $("tIco").innerHTML = `<svg class="i" style="width:26px;height:26px"><use href="#${s.i}"/></svg>`;
+  $("tTitle").textContent = s.t; $("tText").textContent = s.x;
+  $("tDots").innerHTML = STEPS.map((_, i) => `<i class="${i === step ? "on" : ""}"></i>`).join("");
+  $("tNext").textContent = step === STEPS.length - 1 ? "Los geht's" : "Weiter";
+}
+$("tNext").onclick = () => step < STEPS.length - 1 ? (step++, renderTut()) : closeTut();
+$("tSkip").onclick = closeTut;
+$("tut").onclick = e => { if (e.target.id === "tut") closeTut(); };
+
+// ---------- Wörterbuch-Overlay ----------
+function openDict() {
+  const c = counts();
+  $("dictBody").innerHTML = Object.entries(DICT).map(([k, v]) =>
+    `<tr data-w="${k}" style="cursor:pointer"><td><b>${k}</b></td><td>${v.de} · ${v.en}</td><td class="${c[k] ? "ok" : ""}">${c[k] ? "✓ trainiert" : "offen"}</td></tr>`).join("");
+  $("dictO").classList.remove("hidden");
+}
+$("dictClose").onclick = () => $("dictO").classList.add("hidden");
+$("dictO").onclick = e => { if (e.target.id === "dictO") $("dictO").classList.add("hidden"); };
+$("dictBody").onclick = e => {
+  const tr_ = e.target.closest("tr"); if (!tr_) return;
+  $("dictO").classList.add("hidden"); $("labelInput").value = tr_.dataset.w; setSuggest("words");
+  if ($("app").classList.contains("hidden")) openApp("train"); else showTab("train");
+};
+
+// ---------- Merkmale & Klassifikation ----------
 function handVec(lm) {
   const w = lm[0], m = lm[9];
   const size = Math.hypot(m.x - w.x, m.y - w.y, m.z - w.z) || 1e-6;
-  const out = [];
-  for (const p of lm) out.push((p.x - w.x) / size, (p.y - w.y) / size, (p.z - w.z) / size);
-  return { vec: out, size, wrist: w };
+  const v = []; for (const p of lm) v.push((p.x - w.x) / size, (p.y - w.y) / size, (p.z - w.z) / size);
+  return { v, size, w };
 }
-function features(result) {
-  const hands = result.landmarks.map(handVec).sort((a, b) => b.wrist.x - a.wrist.x); // gespiegelt: links im Bild zuerst
-  const zero = new Array(63).fill(0);
-  const A = hands[0], B = hands[1];
-  const f = [...(A ? A.vec : zero), ...(B ? B.vec : zero)];
-  if (A && B) {
-    const s = (A.size + B.size) / 2;
-    f.push((B.wrist.x - A.wrist.x) / s, (B.wrist.y - A.wrist.y) / s, 1);
-  } else f.push(0, 0, 0);
-  f.push(hands.length); // 0/1/2 Hände – stark gewichtet über Skalierung
-  f[f.length - 1] *= 5;
+function features(res) {
+  const h = res.landmarks.map(handVec).sort((a, b) => b.w.x - a.w.x);
+  const z = new Array(63).fill(0), A = h[0], B = h[1];
+  const f = [...(A ? A.v : z), ...(B ? B.v : z)];
+  if (A && B) { const s = (A.size + B.size) / 2; f.push((B.w.x - A.w.x) / s, (B.w.y - A.w.y) / s, 1); } else f.push(0, 0, 0);
+  f.push(h.length * 5);
   return f;
 }
-
-// ---------- k-Nächste-Nachbarn ----------
 function classify(f) {
-  const set = data[lang()];
-  if (set.length < 5) return null;
-  const dists = set.map(s => {
-    let d = 0; for (let i = 0; i < f.length; i++) { const t = f[i] - s.features[i]; d += t * t; }
-    return { label: s.label, d };
-  }).sort((a, b) => a.d - b.d);
-  const k = Math.min(7, dists.length), votes = {};
-  for (let i = 0; i < k; i++) votes[dists[i].label] = (votes[dists[i].label] || 0) + 1;
-  const [label, v] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
-  return { label, conf: v / k, dist: dists[0].d };
+  const set = data[lang]; if (set.length < 5) return null;
+  const d = set.map(s => { let x = 0; for (let i = 0; i < f.length; i++) { const t = f[i] - s.features[i]; x += t * t; } return { l: s.label, x }; }).sort((a, b) => a.x - b.x);
+  const k = Math.min(7, d.length), votes = {};
+  for (let i = 0; i < k; i++) votes[d[i].l] = (votes[d[i].l] || 0) + 1;
+  const [l, v] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+  return { l, c: v / k };
 }
 
-// ---------- Satzbildung ----------
-let sentence = [], stableLabel = null, stableCount = 0, lastAdded = null, noHandFrames = 0;
-const STABLE_FRAMES = 12; // ca. 0,4 s gleiche Erkennung
-function updateSentence(label) {
-  if (label === stableLabel) stableCount++; else { stableLabel = label; stableCount = 1; }
-  if (stableCount === STABLE_FRAMES && label !== lastAdded) {
-    sentence.push(label); lastAdded = label; renderSentence();
-  }
+// ---------- Satz ----------
+let sentence = [], stable = null, stableN = 0, lastAdded = null, noHand = 0;
+function push(l) {
+  if (l === stable) stableN++; else { stable = l; stableN = 1; }
+  if (stableN === 12 && l !== lastAdded) { sentence.push(l); lastAdded = l; renderSentence(); if (navigator.vibrate) navigator.vibrate(30); }
 }
 function renderSentence() {
-  sentenceEl.textContent = sentence.join(" ");
-  const to = lang() === "DGS" ? "en" : "de";
-  // Einzelbuchstaben hintereinander zu einem Wort zusammenziehen (Fingeralphabet)
-  const words = []; let buf = "";
-  for (const l of sentence) {
-    if (l.length === 1) buf += l;
-    else { if (buf) { words.push(buf); buf = ""; } words.push(translate(l, to)); }
-  }
+  $("sentence").textContent = sentence.join(" ");
+  const to = LANGS[lang].out, words = []; let buf = "";
+  for (const l of sentence) { if (l.length === 1) buf += l; else { if (buf) { words.push(buf); buf = ""; } words.push(tr(l, to)); } }
   if (buf) words.push(buf);
-  translationEl.textContent = words.join(" ");
+  $("translation").textContent = words.join(" ");
+  $("trHint").textContent = data[lang].length < 5 ? `Noch keine ${lang}-Gebärden trainiert → Tab „Trainieren“.` : "";
 }
-
-// ---------- Aufnahme ----------
-let recording = null;
-$("recBtn").onclick = async () => {
-  const label = $("labelInput").value.trim().toUpperCase();
-  if (!label) { $("labelInput").focus(); return; }
-  countdownEl.style.display = "flex";
-  for (const n of [3, 2, 1]) { countdownEl.textContent = n; await new Promise(r => setTimeout(r, 700)); }
-  countdownEl.textContent = "●"; countdownEl.style.color = "#dc2626";
-  recording = { label, until: performance.now() + 3000, count: 0 };
-};
-function renderLabels() {
-  const counts = {};
-  for (const s of data[lang()]) counts[s.label] = (counts[s.label] || 0) + 1;
-  const el = $("labels"); el.innerHTML = "";
-  const entries = Object.entries(counts).sort();
-  if (!entries.length) el.innerHTML = '<p class="hint">Noch keine Gebärden für ' + lang() + ' trainiert.</p>';
-  for (const [l, c] of entries) {
-    const row = document.createElement("div");
-    row.innerHTML = `<span>${l}</span><span>${c} Bilder <button>✕</button></span>`;
-    row.querySelector("button").onclick = () => { data[lang()] = data[lang()].filter(s => s.label !== l); save(); renderLabels(); };
-    el.appendChild(row);
-  }
-}
-
-// ---------- Buttons ----------
-$("lang").onchange = () => { sentence = []; lastAdded = null; renderSentence(); renderLabels(); };
+$("undoBtn").onclick = () => { sentence.pop(); lastAdded = null; renderSentence(); };
 $("clearBtn").onclick = () => { sentence = []; lastAdded = null; renderSentence(); };
 $("speakBtn").onclick = () => {
-  const u = new SpeechSynthesisUtterance(translationEl.textContent);
-  u.lang = lang() === "DGS" ? "en-GB" : "de-DE"; speechSynthesis.speak(u);
+  const txt = $("translation").textContent; if (!txt) return toast("Noch nichts zum Vorlesen");
+  const u = new SpeechSynthesisUtterance(txt); u.lang = LANGS[lang].out === "en" ? "en-GB" : "de-DE"; speechSynthesis.speak(u);
 };
+
+// ---------- Training ----------
+let suggestSet = "words";
+function setSuggest(s) { suggestSet = s; $$("[data-set]").forEach(b => { b.style.background = b.dataset.set === s ? "var(--acc)" : ""; b.style.color = b.dataset.set === s ? "#fff" : ""; }); renderSuggest(); }
+function renderSuggest() {
+  const c = counts(), list = suggestSet === "abc" ? ABC : Object.keys(DICT);
+  $("suggest").innerHTML = list.map(k => `<button class="chip ${c[k] ? "done" : ""}" data-w="${k}">${k}</button>`).join("");
+}
+$$("[data-set]").forEach(b => b.onclick = () => setSuggest(b.dataset.set));
+$("suggest").onclick = e => { const w = e.target.dataset.w; if (w) $("labelInput").value = w; };
+let rec = null;
+$("recBtn").onclick = async () => {
+  const label = $("labelInput").value.trim().toUpperCase();
+  if (!label) { $("labelInput").focus(); return toast("Erst ein Wort wählen"); }
+  if (!landmarker || rec) return;
+  const cd = $("countdown"); cd.style.display = "grid"; cd.style.color = "#fff";
+  for (const n of [3, 2, 1]) { cd.textContent = n; await new Promise(r => setTimeout(r, 700)); }
+  cd.textContent = "●"; cd.style.color = "var(--red)";
+  rec = { label, until: performance.now() + 3000, n: 0 };
+};
+function renderLabels() {
+  const e = Object.entries(counts()).sort();
+  $("trainCount").textContent = e.length;
+  $("labels").innerHTML = e.length ? e.map(([l, n]) => `<div class="item"><b>${l}</b><span>${n} Bilder</span><button data-del="${l}" aria-label="Löschen">✕</button></div>`).join("")
+    : `<div class="empty">Noch nichts trainiert</div>`;
+  renderSuggest();
+}
+$("labels").onclick = e => { const l = e.target.dataset.del; if (!l) return; data[lang] = data[lang].filter(s => s.label !== l); save(); renderLabels(); toast(`„${l}“ gelöscht`); };
+
+// ---------- Daten ----------
 $("exportBtn").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-  a.download = "gebaerden-daten.json"; a.click();
+  a.download = "gebaerden-daten.json"; a.click(); toast("Export gestartet");
 };
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  const imp = JSON.parse(await f.text());
-  for (const k of ["DGS", "BSL"]) data[k] = [...(data[k] || []), ...(imp[k] || [])];
-  save(); renderLabels();
+  try { const imp = JSON.parse(await f.text()); for (const k of ["DGS", "BSL"]) data[k] = [...(data[k] || []), ...(imp[k] || [])]; save(); renderLabels(); renderSentence(); toast("Import erfolgreich"); }
+  catch { toast("Datei konnte nicht gelesen werden"); }
+};
+let wipeArmed = false;
+const resetWipe = () => { wipeArmed = false; $("wipeBtn").textContent = "Alle Daten dieser Sprache löschen"; $("wipeBtn").className = "btn-ghost"; };
+$("wipeBtn").onclick = () => {
+  if (!wipeArmed) { wipeArmed = true; $("wipeBtn").textContent = "Wirklich löschen? Nochmal tippen"; $("wipeBtn").className = "btn-red"; setTimeout(resetWipe, 3000); return; }
+  data[lang] = []; save(); renderLabels(); renderSentence(); toast(`${lang}-Daten gelöscht`); resetWipe();
 };
 
-// ---------- Start ----------
-let landmarker, drawer;
-async function init() {
-  const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-  landmarker = await HandLandmarker.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-      delegate: "GPU"
-    },
-    runningMode: "VIDEO", numHands: 2,
-    minHandDetectionConfidence: 0.6, minTrackingConfidence: 0.5
-  });
-  statusEl.textContent = "Kamera wird gestartet …";
-  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
-  await video.play();
-  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-  drawer = new DrawingUtils(ctx);
-  renderLabels(); renderSentence();
-  requestAnimationFrame(loop);
-}
+// ---------- Kamera & Erkennung ----------
+const video = $("video"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+let landmarker, drawer, stream, facing = "user", running = false, lastT = -1;
 
-let lastTime = -1;
+async function loadModel() {
+  if (landmarker) return;
+  const mp = await import(`${MP}/vision_bundle.mjs`);
+  HandLandmarker = mp.HandLandmarker; DrawingUtils = mp.DrawingUtils;
+  const vision = await mp.FilesetResolver.forVisionTasks(`${MP}/wasm`);
+  landmarker = await HandLandmarker.createFromOptions(vision, {
+    baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: "GPU" },
+    runningMode: "VIDEO", numHands: 2, minHandDetectionConfidence: 0.6, minTrackingConfidence: 0.5
+  });
+  drawer = new DrawingUtils(ctx);
+}
+async function startCamera() {
+  if (stream) return;
+  $("loader").classList.remove("hidden"); $$(".spin").forEach(s => s.style.display = "");
+  try {
+    $("loaderText").textContent = "Lade Handerkennung …";
+    await loadModel();
+    $("loaderText").textContent = "Starte Kamera …";
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    $("stage").classList.toggle("mirror", facing === "user");
+    $("loader").classList.add("hidden");
+    if (!running) { running = true; requestAnimationFrame(loop); }
+  } catch (err) {
+    stream = null;
+    $("loaderText").textContent = err.name === "NotAllowedError" ? "Kamerazugriff verweigert – bitte im Browser erlauben." :
+      err.name === "NotFoundError" ? "Keine Kamera gefunden. Öffne die Seite am Handy." : "Fehler: " + err.message;
+    $$(".spin").forEach(s => s.style.display = "none");
+  }
+}
+function stopCamera() { running = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+$("flipBtn").onclick = async () => { facing = facing === "user" ? "environment" : "user"; stopCamera(); await startCamera(); };
+
 function loop() {
-  if (video.currentTime !== lastTime) {
-    lastTime = video.currentTime;
+  if (!running) return;
+  if (video.readyState >= 2 && video.currentTime !== lastT) {
+    lastT = video.currentTime;
     const res = landmarker.detectForVideo(video, performance.now());
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     res.landmarks.forEach((lm, i) => {
-      const color = i === 0 ? "#3fb6ff" : "#f472b6";
-      drawer.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color, lineWidth: 4 });
-      drawer.drawLandmarks(lm, { color: "#fff", radius: 3 });
+      drawer.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: i ? "#f59e0b" : "#7b7bff", lineWidth: 4 });
+      drawer.drawLandmarks(lm, { color: "#fff", radius: 2.5 });
     });
-    statusEl.textContent = `${lang()} · ${res.landmarks.length} Hand/Hände erkannt`;
-
-    if (recording) {
-      if (res.landmarks.length) { data[lang()].push({ label: recording.label, features: features(res) }); recording.count++; }
-      if (performance.now() > recording.until) {
-        save(); renderLabels();
-        countdownEl.style.display = "none"; countdownEl.style.color = "#fff";
-        statusEl.textContent = `✔ ${recording.count} Bilder für „${recording.label}“ gespeichert`;
-        recording = null;
+    const n = res.landmarks.length, pred = $("pred");
+    $("camStatus").textContent = n ? `${n} ${n === 1 ? "Hand" : "Hände"}` : "Keine Hand";
+    if (rec) {
+      if (n) { data[lang].push({ label: rec.label, features: features(res) }); rec.n++; }
+      if (performance.now() > rec.until) {
+        save(); renderLabels(); renderSentence(); $("countdown").style.display = "none";
+        toast(rec.n ? `✔ ${rec.n} Bilder für „${rec.label}“ gespeichert` : "Keine Hand erkannt – nochmal versuchen");
+        rec = null;
       }
-    } else if (res.landmarks.length) {
-      noHandFrames = 0;
+    } else if (n) {
+      noHand = 0;
       const p = classify(features(res));
-      if (p && p.conf >= 0.7) {
-        predEl.innerHTML = `${p.label}<small>${Math.round(p.conf * 100)} % sicher · ${translate(p.label, lang() === "DGS" ? "en" : "de")}</small>`;
-        updateSentence(p.label);
-      } else {
-        predEl.innerHTML = `?<small>${data[lang()].length < 5 ? "Erst Gebärden trainieren" : "Unsicher"}</small>`;
-        stableLabel = null;
-      }
+      if (p && p.c >= 0.7) { pred.innerHTML = `${p.l}<small>${tr(p.l, LANGS[lang].out)} · ${Math.round(p.c * 100)} %</small>`; pred.classList.remove("hidden"); push(p.l); }
+      else { pred.classList.add("hidden"); stable = null; }
     } else {
-      // Hände runter = Pause, gleiches Wort darf danach wieder erkannt werden
-      if (++noHandFrames > 15) { lastAdded = null; stableLabel = null; }
-      predEl.innerHTML = "–<small>Keine Hand im Bild</small>";
+      pred.classList.add("hidden");
+      if (++noHand > 15) { lastAdded = null; stable = null; }
     }
   }
   requestAnimationFrame(loop);
 }
 
-init().catch(err => { statusEl.textContent = "Fehler: " + err.message; console.error(err); });
+setSuggest("words");
+renderLang();
 </script>
 </body>
 </html>
