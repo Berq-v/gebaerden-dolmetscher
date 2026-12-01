@@ -116,6 +116,12 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
 .item b{flex:1;font-size:14px}
 .item span{font-size:12px;color:var(--muted)}
 .item button{min-height:32px;width:32px;padding:0;background:transparent;color:var(--muted)}
+.auto{display:grid;gap:8px;background:linear-gradient(135deg,#eceeff,#f7ecff);border-radius:12px;padding:12px}
+.auto b{display:block;font-size:15px}
+.prog{height:6px;background:#fff;border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.src{display:grid;gap:4px;font-size:12px;color:var(--muted);max-height:160px;overflow:auto}
+.src a{color:var(--acc)}
 .empty{text-align:center;padding:14px;font-size:13px;color:var(--muted)}
 
 /* ---------- Overlays ---------- */
@@ -240,7 +246,15 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
       </div>
 
       <div class="card hidden" data-panel="train">
-        <div><div class="label">Wort oder Buchstabe</div><input id="labelInput" placeholder="z. B. HALLO oder A" autocomplete="off" autocapitalize="characters"></div>
+        <div class="auto">
+          <div><b>Automatisch trainieren</b><span class="small muted" id="autoInfo">Lädt Gebärden-Videos von SignDict.org und lernt alle Wörter. Keine Kamera nötig.</span></div>
+          <button class="btn-acc" id="autoBtn">Alle Wörter lernen</button>
+          <div class="prog"><i id="autoBar"></i></div>
+        </div>
+        <button class="btn-ghost" id="vidBtn">🎬 Eigene Videos hochladen</button>
+        <input type="file" id="vidFile" accept="video/*" multiple hidden>
+        <div class="small muted" style="margin-top:-6px">Dateiname = Wort, z. B. <b>HALLO.mp4</b> oder <b>DANKE_2.mp4</b></div>
+        <div><div class="label">Oder selbst vor der Kamera: Wort oder Buchstabe</div><input id="labelInput" placeholder="z. B. HALLO oder A" autocomplete="off" autocapitalize="characters"></div>
         <div class="row" style="gap:6px"><button class="chip on-set" data-set="words">Wörter</button><button class="chip" data-set="abc">A–Z</button></div>
         <div class="chips" id="suggest"></div>
         <button class="btn-big btn-red" id="recBtn">● Aufnehmen · 3 Sek.</button>
@@ -253,6 +267,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 16px 32p
           <div class="row"><button id="exportBtn">Exportieren</button><button id="importBtn">Importieren</button></div>
           <input type="file" id="importFile" accept=".json" hidden></div>
         <div><div class="label">Zurücksetzen</div><button class="btn-ghost" id="wipeBtn" style="width:100%">Alle Daten dieser Sprache löschen</button></div>
+        <div><div class="label">Video-Quellen & Lizenzen</div><div class="src" id="credits"></div></div>
         <div class="small muted">Die Daten bleiben nur in diesem Browser. Exportiere sie, um sie auf einem anderen Gerät zu nutzen.</div>
       </div>
     </div>
@@ -329,6 +344,7 @@ function renderLang() {
   $$(".fromLong").forEach(e => e.textContent = LANGS[lang].long);
   $$(".toLong").forEach(e => e.textContent = LANGS[other()].long);
   sentence = []; lastAdded = null; renderSentence(); renderLabels();
+  $("autoBtn").textContent = lang === "DGS" ? "Alle Wörter lernen" : "Nur für DGS – stell oben auf DGS um";
 }
 $$(".swap").forEach(b => b.onclick = () => { lang = other(); store.set("gebaerden-lang", lang); renderLang(); toast(`Richtung: ${lang} → ${other()}`); });
 
@@ -524,9 +540,9 @@ $("flipBtn").onclick = async () => { facing = facing === "user" ? "environment" 
 
 function loop() {
   if (!running) return;
-  if (video.readyState >= 2 && video.currentTime !== lastT) {
+  if (!busy && video.readyState >= 2 && video.currentTime !== lastT) {
     lastT = video.currentTime;
-    const res = landmarker.detectForVideo(video, performance.now());
+    const res = landmarker.detectForVideo(video, ts());
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     res.landmarks.forEach((lm, i) => {
       drawer.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: i ? "#f59e0b" : "#7b7bff", lineWidth: 4 });
@@ -554,8 +570,121 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+// ---------- Training aus Videos ----------
+let busy = false, lastTs = 0;
+function ts() { lastTs = Math.max(performance.now(), lastTs + 1); return lastTs; }
+let credits = store.get("gebaerden-credits", []);
+function renderCredits() {
+  $("credits").innerHTML = credits.length ? credits.map(c =>
+    `<div><b>${c.label}</b>: <a href="${c.href}" target="_blank" rel="noopener">${c.copyright || "SignDict"}</a> · ${c.license || ""}</div>`).join("")
+    + `<div>Videos von <a href="https://signdict.org" target="_blank" rel="noopener">SignDict.org</a></div>`
+    : "Noch keine Videos verwendet.";
+}
+
+// Lernt aus einem Video: springt in kleinen Schritten durch und speichert jede Handhaltung
+async function learnFromVideo(src, label, l, cors) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  if (cors) v.crossOrigin = "anonymous";
+  v.src = src;
+  await new Promise((ok, err) => { v.onloadeddata = ok; v.onerror = () => err(new Error("Video lädt nicht")); });
+  const d = v.duration || 3, samples = [];
+  for (let t = d * 0.12; t < d * 0.9; t += 0.08) {
+    v.currentTime = t;
+    await new Promise(r => { v.onseeked = r; });
+    const res = landmarker.detectForVideo(v, ts()); // wirft bei blockiertem Video
+    if (res.landmarks.length) samples.push({ label, features: features(res), src: "video" });
+  }
+  v.removeAttribute("src"); v.load();
+  data[l].push(...samples);
+  return samples.length;
+}
+
+async function gql(query) {
+  for (const url of ["https://signdict.org/graphql-api", "https://signdict.org/api/graphql"]) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }) });
+      if (r.ok) { const j = await r.json(); if (j.data) return j.data; }
+    } catch {}
+  }
+  return null;
+}
+async function findVideos(word) {
+  const w = JSON.stringify(word);
+  const v = "videoUrl license copyright originalHref";
+  let d = await gql(`{ search(word: ${w}) { text currentVideo { ${v} } videos { ${v} } } }`);
+  if (!d) d = await gql(`{ search(word: ${w}) { text currentVideo { ${v} } } }`);
+  if (!d) return null;
+  const hits = d.search || [];
+  const hit = hits.find(h => h.text && h.text.toLowerCase() === word.toLowerCase()) || hits[0];
+  if (!hit) return [];
+  const all = [hit.currentVideo, ...(hit.videos || [])].filter(x => x && x.videoUrl);
+  const seen = new Set();
+  return all.filter(x => !seen.has(x.videoUrl) && seen.add(x.videoUrl)).slice(0, 3);
+}
+
+$("autoBtn").onclick = async () => {
+  if (busy) return;
+  if (lang !== "DGS") return toast("Automatisches Training gibt es nur für DGS");
+  busy = true; $("autoBtn").disabled = true;
+  const info = $("autoInfo"), bar = $("autoBar"), words = Object.keys(DICT);
+  let ok = 0, blocked = false;
+  try {
+    info.textContent = "Lade Handerkennung …"; await loadModel();
+    for (let i = 0; i < words.length; i++) {
+      const key = words[i], de = DICT[key].de;
+      info.textContent = `${i + 1}/${words.length}: „${de}“ wird gelernt …`;
+      bar.style.width = `${(i / words.length) * 100}%`;
+      const vids = await findVideos(de);
+      if (vids === null) { blocked = true; break; }
+      if (!vids.length) continue;
+      data.DGS = data.DGS.filter(s => !(s.label === key && s.src === "video"));
+      credits = credits.filter(c => c.label !== key);
+      let n = 0;
+      for (const vd of vids) {
+        try { n += await learnFromVideo(vd.videoUrl, key, "DGS", true); }
+        catch (e) {
+          try { // zweiter Versuch: Video als Datei holen
+            const blob = await (await fetch(vd.videoUrl)).blob();
+            n += await learnFromVideo(URL.createObjectURL(blob), key, "DGS", false);
+          } catch { blocked = true; }
+        }
+        if (n) credits.push({ label: key, href: vd.originalHref || "https://signdict.org", copyright: vd.copyright, license: vd.license });
+      }
+      if (n) ok++;
+      if (blocked && !ok) break;
+    }
+  } catch (e) { info.textContent = "Fehler: " + e.message; }
+  save(); store.set("gebaerden-credits", credits); renderCredits(); renderLabels(); renderSentence();
+  bar.style.width = "100%";
+  if (ok) info.textContent = `✔ ${ok} von ${words.length} Wörtern gelernt. Jetzt im Tab „Übersetzen“ testen!`;
+  else if (blocked) info.textContent = "SignDict blockiert den direkten Zugriff. Lade die Videos von signdict.org herunter und nutze „Eigene Videos hochladen“.";
+  else info.textContent = "Keine Videos gefunden.";
+  busy = false; $("autoBtn").disabled = false;
+};
+
+$("vidBtn").onclick = () => $("vidFile").click();
+$("vidFile").onchange = async e => {
+  const files = [...e.target.files]; if (!files.length || busy) return;
+  busy = true;
+  try {
+    toast("Lade Handerkennung …"); await loadModel();
+    let total = 0;
+    for (const f of files) {
+      const label = f.name.replace(/\.[^.]+$/, "").replace(/[_\-\s]*\d+$/, "").trim().toUpperCase();
+      if (!label) continue;
+      toast(`Lerne „${label}“ …`);
+      try { total += await learnFromVideo(URL.createObjectURL(f), label, lang, false); } catch { toast(`„${f.name}“ konnte nicht gelesen werden`); }
+    }
+    save(); renderLabels(); renderSentence();
+    toast(`✔ ${files.length} Video(s) gelernt, ${total} Handhaltungen gespeichert`);
+  } catch (err) { toast("Fehler: " + err.message); }
+  busy = false; e.target.value = "";
+};
+
 setSuggest("words");
 renderLang();
+renderCredits();
 </script>
 </body>
 </html>
